@@ -34,9 +34,7 @@ Section fundamental.
    bound by an enclosing [Effect s].  So resolving by a map [m] DISJOINT from
    [dom Δ] is the identity (the in-scope [Do (EffName s)] all have
    [s ∈ dom Δ], hence [s ∉ dom m]; the [Effect s] binder deletes [s] from
-   [m]).  A PURE term is typed without any effect context, so its body is
-   even effect-free and resolution is the identity for ANY [m].  These
-   collapse the [lbl_resolve] wrapper to the literal expression at the
+   [m]).  These collapse the [lbl_resolve] wrapper to the literal expression at the
    [Pure]/value interfaces, where [fundamental_pure]/[fundamental_val] work
    on the literal expression. *)
 Lemma typed_lbl_resolve_id Δ Γ1 e ρ τ Γ2 :
@@ -117,7 +115,7 @@ Proof.
                |- context[lbl_resolve rm ?e0] => rewrite (IH rm)
              end;
       try reflexivity; try done.
-    + (* Rec_pure: body typed under [∅], resolution is identity for any rm. *)
+    + (* Rec_pure: the body is typed under the same [Δ]. *)
       f_equal. match goal with
         Ht : typed _ _ _ _ _ _ |- _ => by apply (typed_lbl_resolve_id _ _ _ _ _ _ Ht rm)
       end.
@@ -189,7 +187,7 @@ Proof.
       {  apply fundamental in Ht3; iPoseProof Ht3 as "Ht";
           by iApply "Ht". }
     + (* Rec_typed *)
-      (* The conclusion context is [Γ ;; Γ'] (= [Γ ++ Γ']) and the type is
+      (* The conclusion context is [ctx_append Γ Γ'] (= [Γ ++ Γ']) and the type is
          [![m](arr)]; route via [sem_typed_oval] to peel [Γ'] off the
          oval-typing of [Γ], then [sem_oval_typed_ufun_rec] builds the
          recursive closure.  The captured env [interp Γ] is [MultiE] via
@@ -230,7 +228,6 @@ Proof.
         iPoseProof Ht1 as "Ht1".
         by iApply "Ht1". }
     + (* TAbsElim_typed *)
-      (* TODO *)
       iIntros (η μ δ ξ Hδ). push_lr.
       iApply (sem_typed_type_cong _ _ _ _ _ _ _
                 (interp.ty_subst_single η μ δ ξ τ τ')).
@@ -239,7 +236,6 @@ Proof.
       apply fundamental in Ht. iPoseProof Ht as "Ht".
       by iApply "Ht". 
     + (* RAbsElim_typed *)
-      (* TODO *)
       iIntros (η μ δ ξ Hδ). push_lr.
       iApply (sem_typed_type_cong _ _ _ _ _ _ _
                 (interp.row_subst_single η μ δ ξ τ ρ')).
@@ -248,7 +244,6 @@ Proof.
       apply fundamental in Ht. iPoseProof Ht as "Ht".
       by iApply "Ht". 
     + (* MAbsElim_typed *)
-      (* TODO *)
       iIntros (η μ δ ξ Hδ).
       iApply (sem_typed_type_cong _ _ _ _ _ _ _
                 (interp.mode_subst_single η μ δ ξ τ m)).
@@ -406,35 +401,21 @@ Proof.
          the [Lam x (Lam k h)]/[Lam y r] wrappers (effect names are a
          SEPARATE namespace from value binders, so [lbl_resolve_rec] does not
          delete [x]/[k]/[y]), leaving the clean goal
-           [interp (Γ1;;Γ3) ⊨ Handle Deep m (δ!!!s).1 (lbl_l e)
+           [interp (ctx_append Γ1 Γ3) ⊨ Handle Deep m (δ!!!s).1 (lbl_l e)
               (λ:x k, lbl_l h) (λ:y, lbl_l r) ≤ ...
               : sem_row_cons (interp σ) (interp ρ0) : interp τ' ⊣ interp Γ3]
          which IS the [handle:] notation (mode [m] picks
          [sem_typed_deep_handler_MS]/[_OS] after [destruct m]).
-
-         GENUINE OBSTACLE — row-shape mismatch between this syntactic rule and
-         the available compatibility lemma.  [sem_typed_deep_handler_{MS,OS}]
-         is a DISCHARGING handler: body at [σ_sem · ρ'_sem], OUTPUT [ρ'_sem]
-         (the handled signature is removed from the output), clauses [h]/[r]
-         typed at [ρ'_sem].  But the syntactic [DeepHandle_typed] is a
-         FORWARDING handler: body [e : ρ' = RCons (SFlip m (SSig s ι κ)) ρ0]
-         (so [interp ρ' = proto · interp ρ0], matching [σ_sem := proto],
-         [ρ'_sem := interp ρ0]), yet the conclusion is
-         [ρ = RCons σ ρ0] with [eff_name_from_sig σ = s] — i.e. an
-         [s]-signature [σ] is KEPT at the head of the output, and the clauses
-         [h]/[r] are typed at [ρ] (with [σ]), NOT at [ρ0].  Reconciling
-         [interp ρ0] (compat output / clause row) with [interp σ · interp ρ0]
-         (syntactic output / clause row) would need BOTH
-         [interp ρ0 ≤ᵣ interp σ · interp ρ0] (to lift the output via
-         [sem_typed_sub_row]) AND [interp σ · interp ρ0 ≤ᵣ interp ρ0] (to feed
-         the clauses) — contradictory for a non-vacuous [σ].  Closing this
-         needs a NEW compatibility lemma for a forwarding handler whose output
-         re-installs [σ] (out of scope of the lbl_resolve refinement; the
-         four existing handler lemmas are all discharging). *)
+         The handler keeps an [s]-signature [σ] at the head of its output
+         row; [interp_c_deephandle_os] and [interp_c_deephandle_ms]
+         (compatibility_interp.v) prove this forwarding form sound. *)
       destruct m.
       * (* DeepHandle OS *) 
-        iApply (interp_c_deephandle_os); try done; repeat case_match; try eapply H6; try done;
-        try set_solver.
+        iApply (interp_c_deephandle_os); try done;
+        (* [try done] has closed the binder condition [match x, k with ..];
+           drop it so that [case_match] only splits the goals. *)
+        try match goal with Hxk : match x with _ => _ end |- _ => clear Hxk end;
+        repeat case_match; try eapply H6; try done; try set_solver.
         { apply fundamental in Ht2. iPoseProof Ht2 as "Ht".
           iEval (cbn [ctx_insert ctx_append fmap list_fmap]) in "Ht".
           destruct y as [|sy]; simpl; iApply "Ht". }
@@ -443,8 +424,9 @@ Proof.
         { apply fundamental in Ht1. iPoseProof Ht1 as "Ht".
           iApply "Ht". }
       * (* DeepHandle MS *)
-        iApply (interp_c_deephandle_ms); try done; repeat case_match; try eapply H6; try done;
-        try set_solver.
+        iApply (interp_c_deephandle_ms); try done;
+        try match goal with Hxk : match x with _ => _ end |- _ => clear Hxk end;
+        repeat case_match; try eapply H6; try done; try set_solver.
         { apply fundamental in Ht2. iPoseProof Ht2 as "Ht".
           iEval (cbn [ctx_insert ctx_append fmap list_fmap]) in "Ht".
           destruct y as [|sy]; simpl; iApply "Ht". }
@@ -453,21 +435,14 @@ Proof.
         { apply fundamental in Ht1. iPoseProof Ht1 as "Ht".
           iApply "Ht". }
     + (* ShallowHandle_typed *) 
-      (* Same lbl_resolve front-matter and the same row-shape mismatch as
-         [DeepHandle_typed] above: the body row resolves to
-         [proto · interp ρ0] (matching [sem_typed_shallow_handler_{MS,OS}]'s
-         [σ_sem := proto], [ρ'_sem := interp ρ0]), but the syntactic
-         conclusion / clause row is [ρ = RCons σ ρ0] (an [s]-signature [σ]
-         kept at the head), whereas the discharging compatibility lemma's
-         output / clause row is the bare tail [interp ρ0].  The extra premise
-         here, [H1 : ρ R⪯C Γ3], does not close the gap (it is a
-         row-context-sub side condition, not the [interp ρ0 ↔ interp σ·ρ0]
-         reconciliation).  Needs the same NEW forwarding-handler compatibility
-         lemma. *)
+      (* As for [DeepHandle_typed]; the forwarding shallow handler is proved
+         sound by [interp_c_shallowhandle_os] and [interp_c_shallowhandle_ms]
+         (compatibility_interp.v). *)
       destruct m.
       * (* ShallowHandle OS *)
-        iApply (interp_c_shallowhandle_os); try done; repeat case_match; try eapply H6; try done;
-        try set_solver.
+        iApply (interp_c_shallowhandle_os); try done;
+        try match goal with Hxk : match x with _ => _ end |- _ => clear Hxk end;
+        repeat case_match; try eapply H6; try done; try set_solver.
         { apply fundamental in Ht2. iPoseProof Ht2 as "Ht".
           iEval (cbn [ctx_insert ctx_append fmap list_fmap]) in "Ht".
           destruct y as [|sy]; simpl; iApply "Ht". }
@@ -476,8 +451,9 @@ Proof.
         { apply fundamental in Ht1. iPoseProof Ht1 as "Ht".
           iApply "Ht". }
       * (* ShallowHandle MS *)
-         iApply (interp_c_shallowhandle_ms); try done; repeat case_match; try eapply H6; try done;
-        try set_solver.
+         iApply (interp_c_shallowhandle_ms); try done;
+        try match goal with Hxk : match x with _ => _ end |- _ => clear Hxk end;
+        repeat case_match; try eapply H6; try done; try set_solver.
         { apply fundamental in Ht2. iPoseProof Ht2 as "Ht".
           iEval (cbn [ctx_insert ctx_append fmap list_fmap]) in "Ht".
           destruct y as [|sy]; simpl; iApply "Ht". }
@@ -615,7 +591,6 @@ Proof.
     + (* Sub_pure_typed *)
       iApply (interp_c_pure_sub _ _ Γ' _ _ κ with "[]"); try done.
       by iApply fundamental_pure.
-      Set Printing All.
       Unshelve.
       { eapply H. }
       { eapply H0. }

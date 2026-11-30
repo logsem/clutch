@@ -11,7 +11,7 @@ From iris.prelude Require Import prelude.
 
 Section syntax.
 
-  (* Sn effect name is a binder. *)
+  (* An effect name is a binder. *)
   Definition eff_name := string.
 
   (* (* S row is a list of effect signatures. *)
@@ -83,7 +83,6 @@ Section syntax.
   with eff_sig :=
 
   (* Effect signature. *)
-  (* TODO: Consider quantification over type variables in effect signatures. *)
   | SSig : eff_name → {bind 1 of type} → {bind 1 of type} → eff_sig
 
   | SFlip : vmode → eff_sig → eff_sig
@@ -811,7 +810,6 @@ Infix "+" := TSum : FType_scope.
 Notation "(+)" := TSum (only parsing) : FType_scope.
 (* Row-union of two effect rows (the row layer is otherwise notation-free). *)
 Infix "∪ᵣ" := RUnion (at level 50, left associativity) : FType_scope.
-(* TODO: add arrow notation *)
 Notation "α '-{' ρ '}-∘' β" := (TArrow α%ty ρ β%ty)
                                  (at level 100, ρ, β at level 200) : FType_scope.
 Notation "α -∘ β" := (TArrow α%ty RNil β%ty)
@@ -869,7 +867,6 @@ Section ctx.
 End ctx.
 
 Notation "'<[' x ':=c' t ']>' Γ" := (ctx_insert x t Γ).
-Notation "Γ1 ';;' Γ2" := (ctx_append Γ1 Γ2) (at level 100).
 
 (** * Weakening Relation. *)
 
@@ -1312,13 +1309,10 @@ Module vars.
     ⋃ ((λ '(_, α), _ty α) <$> Γ).
 
 
-  (* REMARK : unsure if we need to make the check that s is free in dom Γ *)
-  (* since this is probably dependent on the implementation of subst *)
-  (* the reason is that we can tell eff_names and variables apart *)
-  
-  (* The assertion [fresh s Γ ρ α] holds if the string [s] is free in
-     [ρ], [α], and [Γ], when seen as an effect name, and it must also not
-     appear in the domain of [Γ]. *)
+  (* The assertion [fresh s Γ ρ α] holds if the string [s], seen as an
+     effect name, does not occur in [ρ], [α], or the types of [Γ].  Effect
+     names and variables are separate namespaces, so [s] may still be a
+     variable in the domain of [Γ]. *)
   Definition _fresh s Γ ρ α :=
     s ∉ vars._ctx Γ ∧
     s ∉ vars._row ρ ∧
@@ -1381,7 +1375,7 @@ Inductive typed :
   Δ .| Γ ⊢ₜ Val v : RNil : τ ⊣ Γ
 
 | Pure_typed Δ Γ1 Γ2 e τ :
-  Δ ..| Γ1 ⊢ₚ e : τ → Δ .| Γ1 ;; Γ2 ⊢ₜ e : RNil : τ ⊣ Γ2
+  Δ ..| Γ1 ⊢ₚ e : τ → Δ .| ctx_append Γ1 Γ2 ⊢ₜ e : RNil : τ ⊣ Γ2
 
 | Pair_typed Δ Γ1 Γ2 Γ3 e1 e2 ρ τ1 τ2 :
   ρ R⪯T τ2 →
@@ -1419,9 +1413,8 @@ Inductive typed :
   match f with BNamed f => BNamed f ≠ x ∧ le.MultiC Γ | BAnon => m m⪯C Γ end →
   f ∉ ctx_dom Γ → x ∉ ctx_dom Γ → 
   Δ .| <[ f :=c (τ -{ ρ }-[m]-> κ)%ty ]> <[ x :=c τ ]> Γ ⊢ₜ e : ρ : κ ⊣ ∅ →
-                                                                Δ .| Γ ;; Γ' ⊢ₜ Rec f x e : RNil : τ -{ ρ }-[m]-> κ ⊣ Γ'
+                                                                Δ .| ctx_append Γ Γ' ⊢ₜ Rec f x e : RNil : τ -{ ρ }-[m]-> κ ⊣ Γ'
 
-(* TODO: generalize according to Fig. 5 in Affect *)
 | App_typed Δ Γ1 Γ2 Γ3 e1 e2 ρ ρ' ρ'' b τ κ :
   let D := le.row_to_disj_ctx ρ in 
   D ⊢ₗ ρ' ≤R ρ @ b → D ⊢ₗ ρ'' ≤R ρ @ b →
@@ -1493,30 +1486,32 @@ Inductive typed :
   le.MultiC Γ3 →
   Δ !! s = Some () →
   le.eff_name_from_sig σ = s →
-  x ∉ ctx_dom Γ2 → x ∉ ctx_dom Γ3 → k ∉ ctx_dom Γ3 → x ≠ k →
+  x ∉ ctx_dom Γ2 → x ∉ ctx_dom Γ3 → k ∉ ctx_dom Γ3 →
+  match x, k with BNamed a, BNamed b => a ≠ b | _, _ => True end →
   y ∉ ctx_dom Γ2 → y ∉ ctx_dom Γ3 →
   let ρ := RCons σ ρ0 in
   let ρ' := RCons (SFlip m (SSig s ι κ)) ρ0 in
   Δ .| Γ1 ⊢ₜ e : ρ' : τ ⊣ Γ2 →
-  Δ .| <[ y :=c τ ]> (Γ2 ;; Γ3) ⊢ₜ r : ρ : τ' ⊣ Γ3 →
+  Δ .| <[ y :=c τ ]> (ctx_append Γ2 Γ3) ⊢ₜ r : ρ : τ' ⊣ Γ3 →
   Δ .| <[ x :=c ι ]> <[ k :=c ![m] (κ -{ rename_type_row (+1) ρ }-∘ τ'.[ren (+1)]) ]> (⤉ Γ3)
     ⊢ₜ h : rename_type_row (+1) ρ : τ'.[ren (+1)] ⊣ (⤉ Γ3) →
-  Δ .| (Γ1 ;; Γ3) ⊢ₜ (Handle Deep m s e (Lam x (Lam k h)) (Lam y r)) : ρ : τ' ⊣ Γ3
+  Δ .| (ctx_append Γ1 Γ3) ⊢ₜ (Handle Deep m s e (Lam x (Lam k h)) (Lam y r)) : ρ : τ' ⊣ Γ3
 
 | ShallowHandle_typed Δ Γ1 Γ2 Γ3 (m : mode) s e x k h y r ρ0 σ τ τ' ι κ :
   le.MultiC Γ3 →
   Δ !! s = Some () →
   le.eff_name_from_sig σ = s →
-  x ∉ ctx_dom Γ2 → x ∉ ctx_dom Γ3 → k ∉ ctx_dom Γ3 → x ≠ k →
+  x ∉ ctx_dom Γ2 → x ∉ ctx_dom Γ3 → k ∉ ctx_dom Γ3 →
+  match x, k with BNamed a, BNamed b => a ≠ b | _, _ => True end →
   y ∉ ctx_dom Γ2 → y ∉ ctx_dom Γ3 →
   let ρ := RCons σ ρ0 in
   ρ R⪯C Γ3 →
   let ρ' := RCons (SFlip m (SSig s ι κ)) ρ0 in
   Δ .| Γ1 ⊢ₜ e : ρ' : τ ⊣ Γ2 →
-  Δ .| <[ y :=c τ ]> (Γ2 ;; Γ3) ⊢ₜ r : ρ : τ' ⊣ Γ3 →
+  Δ .| <[ y :=c τ ]> (ctx_append Γ2 Γ3) ⊢ₜ r : ρ : τ' ⊣ Γ3 →
   Δ .| <[ x :=c ι ]> <[ k :=c ![m] (κ -{ rename_type_row (+1) ρ' }-∘ τ.[ren (+1)]) ]> (⤉ Γ3)
     ⊢ₜ h : rename_type_row (+1) ρ : τ'.[ren (+1)] ⊣ (⤉ Γ3) →
-  Δ .| (Γ1 ;; Γ3) ⊢ₜ Handle Shallow m s e (Lam x (Lam k h)) (Lam y r) : ρ : τ' ⊣ Γ3
+  Δ .| (ctx_append Γ1 Γ3) ⊢ₜ Handle Shallow m s e (Lam x (Lam k h)) (Lam y r) : ρ : τ' ⊣ Γ3
     
 | Sub_typed Δ Γ1 Γ1' Γ2 Γ2' ρ ρ' b τ τ' e : 
   let D := le.row_to_disj_ctx ρ in
@@ -1552,11 +1547,10 @@ Inductive typed :
   Δ .| <[ x1 :=c τ1 ]> <[ x2 :=c τ2 ]> Γ2 ⊢ₜ e2 : ρ : κ ⊣ Γ3 →
   Δ .| Γ1 ⊢ₜ (let, (x1, x2) := e1 in e2) : ρ : κ ⊣ Γ3
 
-(* Pure_typed is used for value restriction, but allowing a bit more freedom. Can be extended later to cover all pure expressions *)
-(* Additionally I think we need an effect name environment for this typing relation as well *)
+(* Pure_typed is used for value restriction, but allowing a bit more freedom. *)
 with pure_typed  : stringmap unit → ctx → expr → type → Prop :=
-| Val_pure_typed v τ : 
-  ⊢ᵥ v : τ → ∅ ..| [] ⊢ₚ v : τ
+| Val_pure_typed Δ v τ :
+  ⊢ᵥ v : τ → Δ ..| [] ⊢ₚ v : τ
 
 | Rec_pure_typed Δ Γ1 f x e m τ ρ κ :
   match f with BNamed f => BNamed f ≠ x ∧ le.MultiC Γ1 | BAnon => m m⪯C Γ1 end →
@@ -1565,7 +1559,7 @@ with pure_typed  : stringmap unit → ctx → expr → type → Prop :=
 
 | Pair_pure_typed Δ Γ1 Γ2 e1 e2 τ1 τ2 :
   Δ ..| Γ1 ⊢ₚ e1 : τ1 → Δ ..| Γ2 ⊢ₚ e2 : τ2 →
-  Δ ..| (Γ1 ;; Γ2) ⊢ₚ Pair e1 e2 : (τ1 * τ2)%ty
+  Δ ..| (ctx_append Γ1 Γ2) ⊢ₚ Pair e1 e2 : (τ1 * τ2)%ty
 
 | InjL_pure_typed Δ Γ e τ1 τ2 : 
   Δ ..| Γ ⊢ₚ e : τ1 → Δ ..| Γ ⊢ₚ InjL e : (τ1 + τ2)%ty
@@ -1585,7 +1579,7 @@ with pure_typed  : stringmap unit → ctx → expr → type → Prop :=
   x ∉ ctx_dom Γ2 →
   Δ ..| Γ1 ⊢ₚ e1 : (∃: τ)%ty →
   Δ ..| <[x:=c τ]> (⤉ Γ2) ⊢ₚ e2 : τ2.[ren (+1)] →
-  Δ ..| (Γ1 ;; Γ2) ⊢ₚ (unpack: x := e1 in e2) : τ2
+  Δ ..| (ctx_append Γ1 Γ2) ⊢ₚ (unpack: x := e1 in e2) : τ2
 
 | Var_pure_typed Δ Γ (x : string) τ : 
    Δ ..| <[ x :=c τ ]> Γ ⊢ₚ Var x : τ 
@@ -1743,7 +1737,6 @@ Section derived_rules.
     induction e; by repeat constructor.
   Qed. 
 
-  (* Needs to add subsumption rules for RUnion *)
   Lemma RRefl_le D ρ b : D ⊢ₗ ρ ≤R ρ @ b.
   Proof.
     generalize dependent b. revert ρ. induction ρ; intros b; repeat constructor; try done.

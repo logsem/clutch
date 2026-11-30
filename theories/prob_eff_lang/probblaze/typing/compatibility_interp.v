@@ -208,7 +208,6 @@ Section compatibility_interp.
     intros Hsyn. iIntros "#He1 #He2".
     iIntros (η μ δ ξ Hδ). rewrite !lbl_resolve_binop.
     iIntros "!# %γ HΓ1 //=".
-    About syn_typed_binop_typed_binop.
     apply (syn_typed_binop_typed_binop op ι κ τ η μ δ ξ) in Hsyn.
     destruct (bin_op_copy_types _ _ _ _ Hsyn) as [Hmulτ [Hmulκ Hmulι]].
     iApply (brel_bind [BinOpRCtx _ _] [BinOpRCtx _ _]); [iApply traversable_to_iThy|iApply to_iThy_le_refl|].
@@ -246,7 +245,7 @@ Section compatibility_interp.
     iIntros "#Hval". iIntros (η μ δ ξ Hδ).
     rewrite !lbl_resolve_val.
     iIntros "!# %vvs HΓ /=".
-    iApply brel_value. iFrame.  Locate "⊨ᵥ". unfold bin_log_val_related. simpl. iIntros. iFrame. iModIntro. unfold sem_val_typed.
+    iApply brel_value. iFrame. unfold bin_log_val_related. simpl. iIntros. iFrame. iModIntro. unfold sem_val_typed.
     iSpecialize ("Hval" $! η μ δ ξ). simpl.
     iDestruct "Hval" as "#Hval".
     iApply "Hval".
