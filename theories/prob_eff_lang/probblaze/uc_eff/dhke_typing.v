@@ -182,4 +182,64 @@ Section dhke_typing.
   Lemma S_DHKE_typed : ⊢ ⊨ᵥ S_DHKE ≤ S_DHKE : Mod Net Ctl.
   Proof. apply eq_val_typed, S_DHKE_eq. Qed.
 
+  (* The protocol: each party's port is one-shot, so each owns its tape and
+     the endpoints it uses. *)
+  Lemma DH_KE_eq : ⊢ ⟪ Mod Eps Keys ⟫ DH_KE DH_KE.
+  Proof.
+    rewrite /Mod /ModM. iEval (rewrite eq_lift_forall). iIntros (θ).
+    iModIntro. iApply eq_lift_arr. iIntros (epl epr) "Heps".
+    rewrite /Eps /IProd. iEval (rewrite eq_lift_prod) in "Heps".
+    iDestruct "Heps" as (abl abr bal bar) "(-> & -> & Hab & Hba)".
+    rewrite /OEp. iEval (rewrite eq_lift_prod) in "Hab".
+    iDestruct "Hab" as (sabl sabr rabl rabr) "(-> & -> & HsAB & HrAB)".
+    iEval (rewrite eq_lift_prod) in "Hba".
+    iDestruct "Hba" as (sbal sbar rbal rbar) "(-> & -> & HsBA & HrBA)".
+    rewrite /DH_KE /samplelbl.
+    eq_pures_l. eq_alloctape_l α as "Hα". eq_pures_l. eq_alloctape_l β as "Hβ". eq_pures_l.
+    eq_pures_r. eq_alloctape_r α' as "Hα'". eq_pures_r. eq_alloctape_r β' as "Hβ'". eq_pures_r.
+    rewrite !Nat2Z.id.
+    iAssert (⎡(¡ θ)%R ≤ᵣ (¡ θ)%R⎤)%I as "#Hρ"; first by iApply row_le_refl.
+    iApply eq_value. iModIntro. rewrite /Keys. iEval (rewrite eq_lift_prod).
+    iExists _, _, _, _. do 2 (iSplit; first done). iSplitL "Hα Hα' HsAB HrBA".
+    - (* the initiator *)
+      iApply eq_lift_arr. iIntros (ul ur) "Hu".
+      iEval (rewrite eq_lift_unit) in "Hu". iDestruct "Hu" as %[-> ->].
+      eq_pures_l. eq_pures_r.
+      iApply eq_couple_tapes. iFrame "Hα Hα'". iIntros (a) "[Hα Hα']". simpl.
+      eq_rand_l as "_". eq_rand_r as "_". eq_pures'.
+      eq_reshape_l (sabl _). eq_reshape_r (sabr _).
+      iApply (eq_call_frame_aff θ (¡ θ)%R 𝔾 𝟙%T (⟪ 𝟙 -{ ¡ θ }-∘ 𝔾 ⟫ rbal rbar)%I
+                with "Hρ HsAB [] HrBA"); try (intros; apply _).
+      { iEval (rewrite eq_lift_group). by iExists _. }
+      iIntros "!>" (??) "_ HrBA". simpl. eq_pures_l. eq_pures_r.
+      eq_reshape_l (rbal _). eq_reshape_r (rbar _).
+      iApply (eq_call_frame_aff θ (¡ θ)%R 𝟙%T 𝔾 emp%I with "Hρ HrBA [] [//]");
+        try (intros; apply _).
+      { by iEval (rewrite eq_lift_unit). }
+      iIntros "!>" (bl br) "Hb _". iEval (rewrite eq_lift_group) in "Hb".
+      iDestruct "Hb" as %(b & -> & ->). simpl. eq_pures'.
+      iApply eq_value. iModIntro. iEval (rewrite eq_lift_group). by iExists _.
+    - (* the responder *)
+      iApply eq_lift_arr. iIntros (ul ur) "Hu".
+      iEval (rewrite eq_lift_unit) in "Hu". iDestruct "Hu" as %[-> ->].
+      eq_pures_l. eq_pures_r.
+      eq_reshape_l (rabl _). eq_reshape_r (rabr _).
+      iApply (eq_call_frame_aff θ (¡ θ)%R 𝟙%T 𝔾
+                (⟪ 𝔾 -{ ¡ θ }-∘ 𝟙 ⟫ sbal sbar ∗ β ↪ₗN (n; []) ∗ β' ↪ᵣN (n; []))%I
+                with "Hρ HrAB [] [$HsBA $Hβ $Hβ']"); try (intros; apply _).
+      { by iEval (rewrite eq_lift_unit). }
+      iIntros "!>" (al ar) "Ha (HsBA & Hβ & Hβ')". iEval (rewrite eq_lift_group) in "Ha".
+      iDestruct "Ha" as %(A & -> & ->). simpl. eq_pures_l. eq_pures_r.
+      iApply eq_couple_tapes. iFrame "Hβ Hβ'". iIntros (b) "[Hβ Hβ']". simpl.
+      eq_rand_l as "_". eq_rand_r as "_". eq_pures'.
+      eq_reshape_l (sbal _). eq_reshape_r (sbar _).
+      iApply (eq_call_frame_aff θ (¡ θ)%R 𝔾 𝟙%T emp%I with "Hρ HsBA [] [//]");
+        try (intros; apply _).
+      { iEval (rewrite eq_lift_group). by iExists _. }
+      iIntros "!>" (??) "_ _". simpl. eq_pures'.
+      iApply eq_value. iModIntro. iEval (rewrite eq_lift_group). by iExists _.
+  Qed.
+
+  Lemma DH_KE_typed : ⊢ ⊨ᵥ DH_KE ≤ DH_KE : Mod Eps Keys.
+  Proof. apply eq_val_typed, DH_KE_eq. Qed.
 End dhke_typing.
