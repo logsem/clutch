@@ -385,6 +385,15 @@ Section interp_subst.
     interp._mode μ' (rename f vm) = interp._mode μ vm.
   Proof. intros Hf. destruct vm; simpl; [done|done|apply Hf]. Qed.
 
+  (* Shifting a mode under one more mode binder does not change its
+     interpretation. *)
+  Lemma mode_shift (μ : list mode) (ν : mode) (vm : vmode) :
+    interp._mode (ν :: μ) vm.[ren (+1)] = interp._mode μ vm.
+  Proof.
+    rewrite -rename_subst. apply mode_ren.
+    intros i. by rewrite lookup_total_cons_ne_0.
+  Qed.
+
   Local Lemma up_mode_env (m' : mode) (μ μ' : list mode) (σ : var → vmode) :
     (∀ i, μ' !!! i = interp._mode μ (σ i)) →
     ∀ i, (m' :: μ') !!! i = interp._mode (m' :: μ) ((up σ) i).

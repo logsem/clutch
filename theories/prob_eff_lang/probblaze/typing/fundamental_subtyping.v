@@ -1,3 +1,4 @@
+From Autosubst Require Import Autosubst.
 From clutch.prob_eff_lang.probblaze.typing Require Import interp types.
 From clutch.prob_eff_lang.probblaze Require Import logic sem_types sem_sig sem_row mode sem_def sem_env.
 
@@ -338,8 +339,41 @@ Section compatiblity.
   Proof. 
     iIntros (????) "!# #HD".
     iIntros "!#" (v1 v2) "Hnat". iDestruct "Hnat" as (n) "[-> ->]".
-    by iExists (Z.of_nat n). 
-  Qed. 
+    by iExists (Z.of_nat n).
+  Qed.
+
+  Lemma ty_le_TBangTape D m :
+     ⊢ sem_ty_le D TTape (![m] TTape).
+  Proof.
+    iIntros (????) "!# #HD".
+    iIntros "!#" (v1 v2) "#Htape". rewrite /sem_ty_mbang.
+    iApply bi.intuitionistically_intuitionistically_if. by iModIntro.
+  Qed.
+
+  Lemma ty_le_TExists D α β :
+    sem_ty_le D α β -∗
+    sem_ty_le D (∃: α) (∃: β).
+  Proof.
+    iIntros "#Hty %%%% !# #HD"; iApply ty_le_exists; iIntros (α'); by iApply "Hty".
+  Qed.
+
+  Lemma ty_le_TBangTForallMComm1 D m α :
+    ⊢ sem_ty_le D (![m] (∀M: α)) (∀M: ![m.[ren (+1)]] α).
+  Proof.
+    iIntros (η μ δ ξ) "!# #HD".
+    iApply ty_le_trans; first iApply ty_le_mode_forall_mbang.
+    iApply ty_le_mode_forall. iIntros (ν). simpl.
+    rewrite interp.mode_shift. iApply ty_le_refl.
+  Qed.
+
+  Lemma ty_le_TBangTForallMComm2 D m α :
+    ⊢ sem_ty_le D (∀M: ![m.[ren (+1)]] α) (![m] (∀M: α)).
+  Proof.
+    iIntros (η μ δ ξ) "!# #HD".
+    iApply ty_le_trans; last iApply ty_le_mbang_mode_forall.
+    iApply ty_le_mode_forall. iIntros (ν). simpl.
+    rewrite interp.mode_shift. iApply ty_le_refl.
+  Qed.
 
 End compatiblity.
 
@@ -443,7 +477,11 @@ Section fundamental_subtyping.
       + iIntros (????) "!# #HD"; iApply ty_le_row_forall_mbang.
       + iIntros (????) "!# #HD"; iApply ty_le_mbang_row_forall.
       + iApply ty_le_TNat_TInt.
-  Qed. 
+      + iApply ty_le_TBangTape.
+      + by iApply ty_le_TExists.
+      + iApply ty_le_TBangTForallMComm1.
+      + iApply ty_le_TBangTForallMComm2.
+  Qed.
   
   Lemma multi_ty_sound (τ : type) :
     le.MultiT τ → ∀ η μ δ ξ, MultiT (interp._ty η μ δ τ ξ).

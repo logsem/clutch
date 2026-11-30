@@ -1121,7 +1121,6 @@ Module le.
   | TBangInt_le D m : _type D TInt (TBang m TInt)
   | TBangNat_le D m : _type D TNat (TBang m TNat)
   | TBangTop_le D m : _type D TTop (TBang m TTop)
-  (* | TBangTape_le D m : _type D TTape (TBang m (TTape α)) *)
   | TBangOS_le D α : _type D α (TBang OS α)
   | TBangIdemp1_le D m α : _type D (TBang m α) (TBang m (TBang m α))
   | TBangIdemp2_le D m α : _type D (TBang m (TBang m α)) (TBang m α)
@@ -1148,7 +1147,17 @@ Module le.
   | TBangTForallRComm1_le D m α : _type D (TBang m (TForallR α)) (TForallR (TBang m α))
   | TBangTForallRComm2_le D m α : _type D (TForallR (TBang m α)) (TBang m (TForallR α))
   (* A nat is an int (nat literals ARE int literals). *)
-  | TNat_le_TInt D : _type D TNat TInt.
+  | TNat_le_TInt D : _type D TNat TInt
+  (* A tape is duplicable: its interpretation is persistent. *)
+  | TBangTape_le D m : _type D TTape (TBang m TTape)
+  | TExists_le D α β :
+    _type D α β → _type D (TExists α) (TExists β)
+  (* [![m]] commutes with mode quantification.  Under the binder [m] is
+     shifted, since it may itself be a mode variable. *)
+  | TBangTForallMComm1_le D m α :
+    _type D (TBang m (TForallM α)) (TForallM (TBang m.[ren (+1)] α))
+  | TBangTForallMComm2_le D m α :
+    _type D (TForallM (TBang m.[ren (+1)] α)) (TBang m (TForallM α)).
 
 
   Fixpoint _ctx (D : disj_ctx) (Γ Γ' : ctx) : Prop := 
