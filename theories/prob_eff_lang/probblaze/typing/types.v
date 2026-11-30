@@ -1574,6 +1574,10 @@ with pure_typed  : stringmap unit → ctx → expr → type → Prop :=
 | MAbs_pure_typed Δ Γ e τ :
   Δ ..| ((λ '(x, α), (x, α..|[ren (+1) : var → vmode])) <$> (Γ : ctx)) ⊢ₚ e : τ →
   Δ ..| Γ ⊢ₚ e : (∀M: τ)
+(* Type subsumption (sub-val in the paper); like [Sub_val_typed], with an
+   empty disjointness context since the pure judgment has no row. *)
+| Sub_pure_typed Δ Γ e τ κ :
+  ∅ ⊢ₗ κ ≤T τ → Δ ..| Γ ⊢ₚ e : κ → Δ ..| Γ ⊢ₚ e : τ
 
 
 

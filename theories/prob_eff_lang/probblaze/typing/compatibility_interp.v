@@ -158,6 +158,7 @@ Section compatibility_interp.
     - (* MAbs *)
       apply IHHp. intros y Hy. apply Hcov.
       by eapply ctx_dom_fmap_elem.
+    - (* Sub *) by apply IHHp.
   Qed.
 
 
@@ -691,6 +692,20 @@ Lemma disjointness_ctx_sem_jugdment Γ1 e e' η μ δ ρ ξ τ Γ2 :
     iIntros (ν). rewrite /sem_oval_typed /tc_opaque.
     iModIntro. iIntros (vs) "Henv".
     iApply "H"; first done. by rewrite interp.ctx_mweaken.
+  Qed.
+
+  (* Type subsumption: the syntactic [∅ ⊢ₗ κ ≤T τ] is sound for every
+     interpretation ([fundamental_type], with the trivially satisfied empty
+     disjointness context). *)
+  Lemma interp_c_pure_sub Δ Γ e τ κ :
+    ∅ ⊢ₗ κ ≤T τ →
+    ⊢ (⟨Δ; Γ⟩ ⊨ₚ e ≤log≤ e : κ) -∗ (⟨Δ; Γ⟩ ⊨ₚ e ≤log≤ e : τ).
+  Proof.
+    iIntros (Hle) "#H". iIntros (η μ δ ξ Hδ).
+    apply fundamental_type in Hle.
+    iApply (sem_oval_typed_sub with "[] []").
+    - iApply Hle. iApply erase_ctx_empty.
+    - by iApply "H".
   Qed.
 
   Lemma interp_c_fun_rec Δ Γ Γ' ρ τ κ e f x (m : vmode) :

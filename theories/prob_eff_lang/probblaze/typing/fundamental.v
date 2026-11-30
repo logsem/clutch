@@ -598,6 +598,8 @@ Proof.
       iApply (interp_c_pure_rabs with "[]"); try done. by iApply fundamental_pure.
     + (* MAbs_pure_typed *)
       iApply (interp_c_pure_mabs with "[]"); try done. by iApply fundamental_pure.
+    + (* Sub_pure_typed *)
+      iApply (interp_c_pure_sub with "[]"); try done. by iApply fundamental_pure.
       Set Printing All.
       Unshelve.
       { eapply H. }

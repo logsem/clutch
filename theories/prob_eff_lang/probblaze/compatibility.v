@@ -601,6 +601,15 @@ Section compatibility.
     iIntros (w1 w2) "H". rewrite (Hτ w1 w2). iExact "H".
   Qed.
 
+  Lemma sem_oval_typed_sub Γ e1 e2 κ τ :
+    ⊢ κ ≤ₜ τ -∗ sem_oval_typed Γ e1 e2 κ -∗ sem_oval_typed Γ e1 e2 τ.
+  Proof.
+    iIntros "#Hle #He". rewrite /sem_oval_typed /tc_opaque.
+    iIntros (vs) "!> HΓ /=".
+    iApply (prel_mono with "[] (He HΓ)").
+    iIntros (w1 w2) "H". by iApply "Hle".
+  Qed.
+
   Lemma sem_oval_typed_fold C Γ e1 e2 `{NonExpansive C} :
     ⊢ sem_oval_typed Γ e1 e2 (C (μₜ α, C α)) -∗
     sem_oval_typed Γ e1 e2 (μₜ α, C α).
