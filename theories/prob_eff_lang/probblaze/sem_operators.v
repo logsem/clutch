@@ -24,4 +24,5 @@ Inductive typed_bin_op {Σ}: bin_op → sem_ty Σ → sem_ty Σ → sem_ty Σ �
   | typed_bin_op_le : typed_bin_op LeOp ℤ ℤ 𝔹
   | typed_bin_op_lt : typed_bin_op LtOp ℤ ℤ 𝔹
   | typed_bin_op_Eq : typed_bin_op EqOp ℤ ℤ 𝔹
+  | typed_bin_op_Eq_bool : typed_bin_op EqOp 𝔹 𝔹 𝔹
 .

@@ -1348,6 +1348,7 @@ Inductive syn_typed_bin_op : bin_op → type → type → type → Prop :=
   | syn_typed_bin_op_le : syn_typed_bin_op LeOp ℤ ℤ 𝔹
   | syn_typed_bin_op_lt : syn_typed_bin_op LtOp ℤ ℤ 𝔹
   | syn_typed_bin_op_Eq : syn_typed_bin_op EqOp ℤ ℤ 𝔹
+  | syn_typed_bin_op_Eq_bool : syn_typed_bin_op EqOp 𝔹 𝔹 𝔹
 .
 
 (* Shift all the indices in the context by one, *)
