@@ -1073,6 +1073,11 @@ Module le.
   | RFlipNil_le D b m : _row D b (RFlip m RNil) RNil
   | RFlipCons_le D b m σ ρ : _row D b (RFlip m (RCons σ ρ)) (RCons (SFlip m σ) (RFlip m ρ))
   | RFlipUnion_le D b m ρ1 ρ2 : _row D b (RFlip m (RUnion ρ1 ρ2)) (RUnion (RFlip m ρ1) (RFlip m ρ2))
+  (* Converses of [RFlipCons_le] and [RFlipUnion_le]: both sides denote the
+     same semantic row.  The converse of [RFlipNil_le] is an instance of
+     [RFlipIntro_le]. *)
+  | RFlipConsInv_le D b m σ ρ : _row D b (RCons (SFlip m σ) (RFlip m ρ)) (RFlip m (RCons σ ρ))
+  | RFlipUnionInv_le D b m ρ1 ρ2 : _row D b (RUnion (RFlip m ρ1) (RFlip m ρ2)) (RFlip m (RUnion ρ1 ρ2))
   | RFlipElim_le D b ρ : _row D b (RFlip MS ρ) ρ
   | RFlipIntro_le D b m ρ : _row D b ρ (RFlip m ρ)
   | RFlipIdemp1_le D b m ρ : _row D b (RFlip m (RFlip m ρ)) (RFlip m ρ)
