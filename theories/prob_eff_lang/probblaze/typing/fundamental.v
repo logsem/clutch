@@ -522,56 +522,22 @@ Proof.
       rewrite /sem_val_typed /=. iModIntro. iExists v, v. iRight.
       iSplit; first done. iSplit; first done.
       iApply (sem_val_related_interp _ _ _ _ _ _ Hv).
-    + (* Rec_val_typed *) 
-      (* The captured context is [∅] so [MultiE []] is trivial and no rule
-         strengthening is needed (cf. [Rec_typed]/[Rec_pure_typed]).  We
-         build the recursive-closure oval at the empty env with
-         [sem_oval_typed_ufun_rec] (mode [MS], since the value type uses the
-         MS arrow [-{ρ}->]) and read off the value relation by specialising
-         it at [∅]: [Rec f x e] is already a value, so [prel] of it at [∅]
-         collapses to the [sem_ty_mbang MS arr] relation on [RecV f x e].
-         The IH context [interp (<[f]><[x]>∅) = (f, ![MS]arr) ::? (x,τ1)
-         ::? []] matches the body shape of [sem_oval_typed_ufun_rec]. *)
-      rewrite /sem_val_typed /=.
-      iAssert (sem_oval_typed [] (rec: f x := e) (rec: f x := e)
-        (sem_types.sem_ty_mbang (interp._mode μ m) (sem_types.sem_ty_arr
-           (interp._row η μ δ ρ ξ) (interp._ty η μ δ τ1 ξ)
-           (interp._ty η μ δ τ2 ξ)))) as "#Hov".
-      { iApply (@sem_oval_typed_ufun_rec _ _ (interp._ty η μ δ τ1 ξ)
-                  (interp._row η μ δ ρ ξ) (interp._ty η μ δ τ2 ξ) (interp._mode μ m) [] f x
-                  e e _).
-        { destruct x as [|s];
-            [intros []|rewrite env_dom_nil; apply not_elem_of_nil]. }
-        { destruct f as [|s];
-            [intros []|rewrite env_dom_nil; apply not_elem_of_nil]. }
-        { (* [f ≠ x] side condition: discharged directly by the new
-             [Rec_val_typed] premise [H] (which is the same proposition).
-             This closes the previously-admitted [f = x] sub-case: when
-             [f = BNamed sf] and [x = BNamed sx], [H] gives
-             [BNamed sf ≠ x], contradicting [f = x]. *)
-          exact H. }
-        apply fundamental in H0. iPoseProof H0 as "H".
-        iSpecialize ("H" $! η μ δ ξ (empty_subseteq (dom δ))).
-        (* [Δ = ∅] here, so [resolve_l/r ∅ δ = ∅] and [lbl_resolve] is the
-           identity, matching the literal body of [sem_oval_typed_ufun_rec]. *)
-        iEval (rewrite !resolve_map_empty !lbl_resolve_empty) in "H".
-        destruct f as [|sf]; destruct x as [|sx]; simpl in *; iApply "H". }
-      rewrite /sem_oval_typed /tc_opaque. iModIntro.
-      iSpecialize ("Hov" $! ∅ with "[]"); first by rewrite env_sem_typed_empty.
-      rewrite !fmap_empty !subst_map_empty /pure_weakestpre.prel /=.
-      (* [Rec f x e] is an expr (not a [Val]); it pure-steps in one step to
-         the value [RecV f x e].  Read off the value relation by
-         destructing the [prel] reduction witnesses and pinning them to
-         [RecV f x e] via determinism of pure reduction. *)
-      iDestruct "Hov" as (v1 v2 n1 n2) "(%Hns & Hτ)".
-      destruct Hns as [Hns1 Hns2].
-      assert (Hr : nsteps pure_step 1 (Rec f x e) (Val (RecV f x e)))
-        by apply (pure_recc f x e I).
-      pose proof (pure_weakestpre.nsteps_pure_step_det _ _ _ _ _ Hns1 Hr)
-        as ->.
-      pose proof (pure_weakestpre.nsteps_pure_step_det _ _ _ _ _ Hns2 Hr)
-        as ->.
-      iApply "Hτ".
+    + (* Rec_val_typed *)
+      (* [RecV f x e] is already a value, so [sem_typed_closure] gives its
+         value relation directly (no reduction, hence no later).  The
+         captured context is [∅].  The IH body context [<[f]><[x]>∅] lists
+         [f] before [x], while [sem_typed_closure] expects [x] first; when
+         both are named, swap them with [env_le_swap_second]. *)
+      apply fundamental in H0. iPoseProof H0 as "H".
+      iSpecialize ("H" $! η μ δ ξ (empty_subseteq (dom δ))).
+      (* [Δ = ∅] here, so [resolve_l/r ∅ δ = ∅] and [lbl_resolve] is the
+         identity. *)
+      iEval (rewrite !resolve_map_empty !lbl_resolve_empty) in "H".
+      iApply (sem_typed_closure (interp._ty η μ δ τ1 ξ) (interp._row η μ δ ρ ξ)
+                (interp._ty η μ δ τ2 ξ) f x e e (interp._mode μ m) H).
+      destruct f as [|sf]; destruct x as [|sx]; simpl in *.
+      1-3: iApply "H".
+      iApply (sem_typed_sub_env with "[] H"). iApply env_le_swap_second.
     + (* TAbs_val_typed *) apply fundamental_val in Hv.
       rewrite /sem_val_typed /=. iModIntro. iIntros (τ0).
       iApply (sem_val_related_interp v τ (τ0 :: η) μ δ ξ Hv).
@@ -595,8 +561,8 @@ Proof.
        iDestruct Hv as "#Hv".
        iSpecialize ("Hv" $! η μ δ ξ). auto.
   - intros Hp. destruct Hp; iIntros (η μ δ ξ Hδ).
-    + (* Val_pure_typed *) apply fundamental_val in H. iPoseProof H as "H".
-      iSpecialize ("H" $! η μ δ ξ). iApply sem_oval_typed_val. iApply "H".
+    + (* Val_pure_typed *)
+      iApply (interp_c_pure_val with "[]"); try done. by iApply fundamental_val.
     + (* Rec_pure_typed *)
       (* Mirror of [Rec_typed] at the pure (oval) level.  The [Rec_pure]
          rule's premise context is [<[x]><[f]>Γ1] (argument binder [x]
@@ -607,95 +573,31 @@ Proof.
       iApply (interp_c_pure_fun_rec with "[]"); try done.
       by iApply fundamental.
     + (* Pair_pure_typed *)
-      (* Split contexts: each component is typed in its own context, and
-         [sem_oval_typed_pair] splits the environment of [Γ1 ;; Γ2]. *)
-      simpl. unfold ctx_append. rewrite fmap_app.
-      iApply sem_oval_typed_pair;
-        [ apply fundamental_pure in Hp1; iPoseProof Hp1 as "H1";
-          iApply ("H1" $! η μ δ ξ)
-        | apply fundamental_pure in Hp2; iPoseProof Hp2 as "H2";
-          iApply ("H2" $! η μ δ ξ) ]; done.
-    + (* InjL_pure_typed *) iApply sem_oval_typed_injl.
-      apply fundamental_pure in Hp. iPoseProof Hp as "H".
-      by iApply "H".
-    + (* InjR_pure_typed *) iApply sem_oval_typed_injr. 
-      apply fundamental_pure in Hp. iPoseProof Hp as "H".
-      by iApply "H".
+      iApply (interp_c_pure_pair with "[] []"); try done; by iApply fundamental_pure.
+    + (* InjL_pure_typed *)
+      iApply (interp_c_pure_injl with "[]"); try done. by iApply fundamental_pure.
+    + (* InjR_pure_typed *)
+      iApply (interp_c_pure_injr with "[]"); try done. by iApply fundamental_pure.
     + (* Fold_pure_typed *)
-      (* Oval mirror of [TFold]. *)
-      simpl.
-      iApply (sem_oval_typed_fold (λ α, interp._ty (α :: η) μ δ τ ξ)).
-      iApply (sem_oval_typed_type_cong _ _ _ _ _
-                (symmetry (interp.ty_subst_single η μ δ _ τ (μ: τ)%ty))).
-      apply fundamental_pure in Hp. iPoseProof Hp as "H".
-      by iApply "H".
+      iApply (interp_c_pure_fold with "[]"); try done. by iApply fundamental_pure.
     + (* Pack_pure_typed *)
-      (* Oval mirror of [TPack]. *)
-      simpl.
-      iApply (sem_oval_typed_pack (λ α, interp._ty (α :: η) μ δ τ ξ)
-                (interp._ty η μ δ τ' ξ)).
-      iApply (sem_oval_typed_type_cong _ _ _ _ _
-                (symmetry (interp.ty_subst_single η μ δ _ τ τ'))).
-      apply fundamental_pure in Hp. iPoseProof Hp as "H".
-      by iApply "H".
+      iApply (interp_c_pure_pack _ _ _ _ τ' with "[]"); try done.
+      by iApply fundamental_pure.
+    + (* Unfold_pure_typed *)
+      iApply (interp_c_pure_unfold with "[]"); try done. by iApply fundamental_pure.
     + (* Unpack_pure_typed *)
-      (* Oval mirror of [TUnpack]: the body IH at the extended type-env
-         [τ0::η] is transported along [sem_oval_typed_env_cong] and
-         [sem_oval_typed_type_cong] using [interp.ctx_tweaken] and
-         [interp.ty_tweaken]. *)
-      simpl. unfold ctx_append. rewrite fmap_app.
-      iApply (sem_oval_typed_unpack (λ τ0, interp._ty (τ0 :: η) μ δ τ ξ)
-                _ _ ((λ '(s, τ0), (s, interp._ty η μ δ τ0 ξ)) <$> Γ2)).
-      { destruct x as [|s]; [done|]. by eapply ctx_dom_env_dom. }
-      { apply fundamental_pure in Hp1. iPoseProof Hp1 as "H1".
-        by iApply "H1". }
-      iIntros (τ0).
-      apply fundamental_pure in Hp2. iPoseProof Hp2 as "H2".
-      iSpecialize ("H2" $! (τ0 :: η) μ δ ξ).
-      iSpecialize ("H2" with "[%]"); first exact Hδ.
-      iApply (sem_oval_typed_type_cong _ _ _ _ _
-                (symmetry (interp.ty_tweaken τ2 τ0 η μ δ ξ))).
-      iApply (sem_oval_typed_env_cong with "H2").
-      intros vs. destruct x as [|s]; cbn [ctx_insert fmap list_fmap].
-      { symmetry. apply ctx_tweaken. }
-      { rewrite !env_sem_typed_cons ctx_tweaken. done. }
-    + (* Var_pure_typed *) iApply sem_oval_typed_var.
+      iApply (interp_c_pure_unpack _ _ _ _ _ _ τ with "[] []"); try done.
+      { eapply pure_terminates. exact Hp2. }
+      all: by iApply fundamental_pure.
+    + (* Var_pure_typed *) by iApply interp_c_pure_var.
     + (* BangIntro_pure_typed *)
-      (* Now sound after removing [le.TBangRef_le]: the premise [m m⪯C Γ]
-         interprets to a semantic mode-env subtyping
-         [(interp._mode μ m) ₘ⪯ₑ interp Γ] (via [interp.mode_env_sound]),
-         which is the side condition of [sem_typed_mbang]. *)
-      simpl. pose proof (mode_env_sound m Γ H η μ δ ξ) as Hmode.
-      iApply (sem_typed_mbang (interp._mode μ m)).
-      apply fundamental_pure in Hp. iPoseProof Hp as "H".
-      by iApply "H".
+      iApply (interp_c_pure_mbang with "[]"); try done. by iApply fundamental_pure.
     + (* TAbs_pure_typed *)
-      (* The [TAbs_pure] rule shifts its premise context by [⤉] (a fresh
-         TYPE binder), so the body IH at the EXTENDED type-env [α::η]
-         cancels the shift via [interp.ctx_tweaken]. *)
-      iApply (sem_typed_TLam (λ α, interp._ty (α :: η) μ δ τ ξ)).
-      iIntros (α). apply fundamental_pure in Hp. iPoseProof Hp as "H".
-      rewrite /sem_oval_typed /tc_opaque.
-      iModIntro. iIntros (vs) "Henv".
-      iApply "H"; first done. by rewrite interp.ctx_tweaken.
+      iApply (interp_c_pure_tabs with "[]"); try done. by iApply fundamental_pure.
     + (* RAbs_pure_typed *)
-      (* The [RAbs_pure] rule row-shifts its premise context, so the body
-         IH at the EXTENDED row-env [θ::ξ] cancels the shift via
-         [interp.ctx_rweaken]. *)
-      iApply (sem_typed_RLam (λ θ, interp._ty η μ δ τ (θ :: ξ))).
-      iIntros (θ). apply fundamental_pure in Hp. iPoseProof Hp as "H".
-      rewrite /sem_oval_typed /tc_opaque.
-      iModIntro. iIntros (vs) "Henv".
-      iApply "H"; first done. by rewrite interp.ctx_rweaken.
+      iApply (interp_c_pure_rabs with "[]"); try done. by iApply fundamental_pure.
     + (* MAbs_pure_typed *)
-      (* The [MAbs_pure] rule mode-shifts its premise context, so the body
-         IH at the EXTENDED mode-env [ν::μ] cancels the shift via
-         [interp.ctx_mweaken]. *)
-      iApply (sem_typed_MLam (λ ν, interp._ty η (ν :: μ) δ τ ξ)).
-      iIntros (ν). apply fundamental_pure in Hp. iPoseProof Hp as "H".
-      rewrite /sem_oval_typed /tc_opaque.
-      iModIntro. iIntros (vs) "Henv".
-      iApply "H"; first done. by rewrite interp.ctx_mweaken.
+      iApply (interp_c_pure_mabs with "[]"); try done. by iApply fundamental_pure.
       Set Printing All.
       Unshelve.
       { eapply H. }

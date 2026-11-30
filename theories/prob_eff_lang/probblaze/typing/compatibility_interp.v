@@ -1,4 +1,5 @@
 From iris.base_logic Require Export invariants. 
+From Autosubst Require Import Autosubst.
 From iris.proofmode Require Import proofmode.
 From clutch.prelude Require Import stdpp_ext.
 
@@ -48,6 +49,115 @@ Section compatibility_interp.
   - rewrite env_dom_cons. apply not_elem_of_cons. split.
     + intros ->. apply Hnin. rewrite /ctx_dom /=. set_solver.
     + apply IH. rewrite /ctx_dom /= in Hnin. set_solver.
+  Qed.
+
+  Lemma ctx_dom_append_elem y (Γ1 Γ2 : ctx) :
+    y ∈ ctx_dom Γ1 ∨ y ∈ ctx_dom Γ2 → y ∈ ctx_dom (ctx_append Γ1 Γ2).
+  Proof.
+    rewrite /ctx_append. induction Γ1 as [|[s α] Γ1 IH]; simpl.
+    - intros [Hy|Hy]; last done.
+      rewrite /ctx_dom /= in Hy. by apply elem_of_empty in Hy.
+    - intros [Hy|Hy]; rewrite /ctx_dom /=; apply elem_of_union.
+      + rewrite /ctx_dom /= in Hy. apply elem_of_union in Hy as [Hy|Hy]; [by left|].
+        right. apply IH. by left.
+      + right. apply IH. by right.
+  Qed.
+
+  Lemma ctx_dom_fmap_elem (f : type → type) (Γ : ctx) y :
+    y ∈ ctx_dom ((λ '(x, α), (x, f α)) <$> Γ) → y ∈ ctx_dom Γ.
+  Proof.
+    induction Γ as [|[s α] Γ IH]; intros Hy.
+    - rewrite /ctx_dom /= in Hy. by apply elem_of_empty in Hy.
+    - rewrite /ctx_dom /= in Hy |- *.
+      apply elem_of_union in Hy as [Hy|Hy]; apply elem_of_union; [by left|right].
+      by apply IH.
+  Qed.
+
+  Lemma ctx_dom_env_dom_elem y (Γ : ctx) η μ δ ξ :
+    y ∈ ctx_dom Γ → y ∈ env_dom ((λ '(s, τ), (s, interp._ty η μ δ τ ξ)) <$> Γ).
+  Proof.
+    induction Γ as [|[s κ] Γ IH]; intros Hy.
+    - rewrite /ctx_dom /= in Hy. by apply elem_of_empty in Hy.
+    - simpl. rewrite env_dom_cons. rewrite /ctx_dom /= in Hy.
+      apply elem_of_union in Hy as [Hy|Hy].
+      + apply elem_of_singleton in Hy as ->. apply list_elem_of_here.
+      + apply list_elem_of_further. by apply IH.
+  Qed.
+
+  (* The substitution for an [unpack] body covers its context. *)
+  Lemma unpack_body_cover (x : binder) τ (Γ2 : ctx) (m : gmap string val) v :
+    (∀ y, y ∈ ctx_dom Γ2 → y ∈ dom m) →
+    ∀ y, y ∈ ctx_dom (<[x:=c τ]> (⤉ Γ2)) → y ∈ dom (binder_insert x v m).
+  Proof.
+    intros Hcov y Hy. destruct x as [|s]; cbn [ctx_insert binder_insert] in Hy |- *.
+    - apply Hcov. by eapply ctx_dom_fmap_elem.
+    - rewrite dom_insert_L elem_of_union elem_of_singleton.
+      assert (Hy' : y ∈ {[s]} ∪ ctx_dom (⤉ Γ2)) by exact Hy.
+      apply elem_of_union in Hy' as [Hs|Hy']; [apply elem_of_singleton in Hs; by left|right].
+      apply Hcov. by eapply ctx_dom_fmap_elem.
+  Qed.
+
+  (* [e] reduces to a value under every substitution covering [Γ], whatever
+     the label resolution.  Pure-typed terms have this property
+     ([pure_terminates] below). *)
+  Definition pure_terminating (Γ : ctx) (e : expr) : Prop :=
+    ∀ rm (m : gmap string val), (∀ y, y ∈ ctx_dom Γ → y ∈ dom m) →
+    ∃ (w : val) (k : nat), nsteps pure_step k (subst_map m (lbl_resolve rm e)) (of_val w).
+
+  (* Pure-typed terms terminate.  They never call a function: they only build
+     values, substitute, [unpack] and [rec_unfold].  So after substituting any
+     values for their free variables they reduce to a value, independently of
+     the types.  [interp_c_pure_unpack] needs this to continue after a value
+     that is only related a few laters from now. *)
+  Lemma pure_terminates Δ Γ e τ :
+    Δ ..| Γ ⊢ₚ e : τ → pure_terminating Γ e.
+  Proof.
+    intros Hp. induction Hp; intros rm ms Hcov.
+    - (* Val *) rewrite lbl_resolve_val /=. exists v, 0%nat. apply nsteps_O.
+    - (* Rec *) rewrite lbl_resolve_rec /=. eexists _, 1%nat. by apply pure_recc.
+    - (* Pair *)
+      destruct (IHHp1 rm ms) as (a & na & Ha).
+      { intros y Hy. apply Hcov, ctx_dom_append_elem. by left. }
+      destruct (IHHp2 rm ms) as (b & nb & Hb).
+      { intros y Hy. apply Hcov, ctx_dom_append_elem. by right. }
+      rewrite lbl_resolve_pair /=. eexists _, _. exact (pair_nsteps _ _ _ _ _ _ Ha Hb).
+    - (* InjL *)
+      destruct (IHHp rm ms Hcov) as (a & n & Ha).
+      rewrite lbl_resolve_injl /=. eexists _, _. exact (injl_nsteps _ _ _ Ha).
+    - (* InjR *)
+      destruct (IHHp rm ms Hcov) as (a & n & Ha).
+      rewrite lbl_resolve_injr /=. eexists _, _. exact (injr_nsteps _ _ _ Ha).
+    - (* Fold *) by apply IHHp.
+    - (* Pack *) by apply IHHp.
+    - (* Unfold *)
+      destruct (IHHp rm ms Hcov) as (a & n & Ha).
+      rewrite lbl_resolve_app lbl_resolve_val /=. exists a, (n + 1)%nat.
+      by apply rec_unfold_nsteps.
+    - (* Unpack *)
+      destruct (IHHp1 rm ms) as (a & na & Ha).
+      { intros y Hy. apply Hcov, ctx_dom_append_elem. by left. }
+      destruct (IHHp2 rm (binder_insert x a ms)) as (b & nb & Hb).
+      { apply unpack_body_cover. intros y Hy. apply Hcov, ctx_dom_append_elem. by right. }
+      rewrite !lbl_resolve_app lbl_resolve_val lbl_resolve_rec /=.
+      rewrite subst_map_binder_insert in Hb.
+      exists b, (S (na + 4) + nb)%nat.
+      eapply nsteps_trans; [by apply unpack_nsteps|exact Hb].
+    - (* Var *)
+      rewrite lbl_resolve_var /=.
+      assert (Hx : x ∈ dom ms).
+      { apply Hcov. rewrite /ctx_dom /=. apply elem_of_union. left.
+        by apply elem_of_singleton. }
+      apply elem_of_dom in Hx as [v Hv]. rewrite Hv /=. exists v, 0%nat. apply nsteps_O.
+    - (* BangIntro *) by apply IHHp.
+    - (* TAbs *)
+      apply IHHp. intros y Hy. apply Hcov.
+      by eapply ctx_dom_fmap_elem.
+    - (* RAbs *)
+      apply IHHp. intros y Hy. apply Hcov.
+      by eapply ctx_dom_fmap_elem.
+    - (* MAbs *)
+      apply IHHp. intros y Hy. apply Hcov.
+      by eapply ctx_dom_fmap_elem.
   Qed.
 
 
@@ -400,6 +510,12 @@ Lemma disjointness_ctx_sem_jugdment Γ1 e e' η μ δ ρ ξ τ Γ2 :
     Unshelve. exact true.
   Qed.
   
+  Lemma interp_c_pure_val Δ v τ :
+    ⊢ (⊨ᵥ v ≤log≤ v : τ) -∗ (⟨Δ; []⟩ ⊨ₚ v ≤log≤ v : τ).
+  Proof.
+    iIntros "#Hv" (η μ δ ξ Hδ). iApply sem_oval_typed_val. iApply "Hv".
+  Qed.
+
   Lemma interp_c_pure_fun_rec Δ Γ ρ τ κ e f x (m : vmode) :
     x ∉ (ctx_dom Γ) -> f ∉ (ctx_dom Γ) ->
     match f with BNamed f => BNamed f ≠ x ∧ le.MultiC Γ | BAnon => m m⪯C Γ end →
@@ -433,6 +549,148 @@ Lemma disjointness_ctx_sem_jugdment Γ1 e e' η μ δ ρ ξ τ Γ2 :
       + iApply interp_c_bin_log_pure_typed_ufun_mode; try done.
         by eapply HmultiC; last exact Hfx.
       + iApply interp_c_bin_log_pure_typed_ufun_mode; try done.
+  Qed.
+
+  Lemma interp_c_pure_pair Δ Γ1 Γ2 e1 e2 τ1 τ2 :
+    ⊢ (⟨Δ; Γ1⟩ ⊨ₚ e1 ≤log≤ e1 : τ1) -∗
+      (⟨Δ; Γ2⟩ ⊨ₚ e2 ≤log≤ e2 : τ2) -∗
+      (⟨Δ; ctx_append Γ1 Γ2⟩ ⊨ₚ (e1, e2) ≤log≤ (e1, e2) : (τ1 * τ2)%ty).
+  Proof.
+    iIntros "#H1 #H2" (η μ δ ξ Hδ). simpl. rewrite /ctx_append fmap_app.
+    iApply sem_oval_typed_pair; [iApply "H1"|iApply "H2"]; done.
+  Qed.
+
+  Lemma interp_c_pure_injl Δ Γ e τ1 τ2 :
+    ⊢ (⟨Δ; Γ⟩ ⊨ₚ e ≤log≤ e : τ1) -∗
+      (⟨Δ; Γ⟩ ⊨ₚ InjL e ≤log≤ InjL e : (τ1 + τ2)%ty).
+  Proof.
+    iIntros "#H" (η μ δ ξ Hδ). iApply sem_oval_typed_injl. by iApply "H".
+  Qed.
+
+  Lemma interp_c_pure_injr Δ Γ e τ1 τ2 :
+    ⊢ (⟨Δ; Γ⟩ ⊨ₚ e ≤log≤ e : τ2) -∗
+      (⟨Δ; Γ⟩ ⊨ₚ InjR e ≤log≤ InjR e : (τ1 + τ2)%ty).
+  Proof.
+    iIntros "#H" (η μ δ ξ Hδ). iApply sem_oval_typed_injr. by iApply "H".
+  Qed.
+
+  Lemma interp_c_pure_fold Δ Γ e τ :
+    ⊢ (⟨Δ; Γ⟩ ⊨ₚ e ≤log≤ e : τ.[(μ: τ)%ty/]) -∗
+      (⟨Δ; Γ⟩ ⊨ₚ e ≤log≤ e : (μ: τ)%ty).
+  Proof.
+    iIntros "#H" (η μ δ ξ Hδ). simpl.
+    iApply (sem_oval_typed_fold (λ α, interp._ty (α :: η) μ δ τ ξ)).
+    iApply (sem_oval_typed_type_cong _ _ _ _ _
+              (symmetry (interp.ty_subst_single η μ δ _ τ (μ: τ)%ty))).
+    by iApply "H".
+  Qed.
+
+  Lemma interp_c_pure_pack Δ Γ e τ τ' :
+    ⊢ (⟨Δ; Γ⟩ ⊨ₚ e ≤log≤ e : τ.[τ'/]) -∗
+      (⟨Δ; Γ⟩ ⊨ₚ e ≤log≤ e : (∃: τ)%ty).
+  Proof.
+    iIntros "#H" (η μ δ ξ Hδ). simpl.
+    iApply (sem_oval_typed_pack (λ α, interp._ty (α :: η) μ δ τ ξ)
+              (interp._ty η μ δ τ' ξ)).
+    iApply (sem_oval_typed_type_cong _ _ _ _ _
+              (symmetry (interp.ty_subst_single η μ δ _ τ τ'))).
+    by iApply "H".
+  Qed.
+
+  (* The [rec_unfold] step pays for the later of the recursive type. *)
+  Lemma interp_c_pure_unfold Δ Γ e τ :
+    ⊢ (⟨Δ; Γ⟩ ⊨ₚ e ≤log≤ e : (μ: τ)%ty) -∗
+      (⟨Δ; Γ⟩ ⊨ₚ rec_unfold e ≤log≤ rec_unfold e : τ.[(μ: τ)%ty/]).
+  Proof.
+    iIntros "#H" (η μ δ ξ Hδ). simpl.
+    iApply (sem_oval_typed_type_cong _ _ _ _ _
+              (interp.ty_subst_single η μ δ _ τ (μ: τ)%ty)).
+    iApply (sem_oval_typed_unfold (λ α, interp._ty (α :: η) μ δ τ ξ)).
+    by iApply "H".
+  Qed.
+
+  (* Mirror of [TUnpack]: the body is typed at the extended type-env
+     [τ0::η], transported back with [interp.ctx_tweaken] and
+     [interp.ty_tweaken]. *)
+  Lemma interp_c_pure_unpack Δ Γ1 Γ2 e1 x e2 τ τ2 :
+    x ∉ ctx_dom Γ2 →
+    pure_terminating (<[x:=c τ]> (⤉ Γ2)) e2 →
+    ⊢ (⟨Δ; Γ1⟩ ⊨ₚ e1 ≤log≤ e1 : (∃: τ)%ty) -∗
+      (⟨Δ; <[x:=c τ]> (⤉ Γ2)⟩ ⊨ₚ e2 ≤log≤ e2 : τ2.[ren (+1%nat)]) -∗
+      (⟨Δ; ctx_append Γ1 Γ2⟩ ⊨ₚ (unpack: x := e1 in e2) ≤log≤
+                                (unpack: x := e1 in e2) : τ2).
+  Proof.
+    iIntros (Hx Hterm) "#H1 #H2". iIntros (η μ δ ξ Hδ).
+    simpl. rewrite /ctx_append fmap_app.
+    iApply (sem_oval_typed_unpack (λ τ0, interp._ty (τ0 :: η) μ δ τ ξ)
+              _ _ ((λ '(s, τ0), (s, interp._ty η μ δ τ0 ξ)) <$> Γ2)).
+    { destruct x as [|s]; [done|]. by eapply ctx_dom_env_dom. }
+    { intros m v Hcov. apply Hterm, unpack_body_cover.
+      intros y Hy. apply Hcov. by apply ctx_dom_env_dom_elem. }
+    { intros m v Hcov. apply Hterm, unpack_body_cover.
+      intros y Hy. apply Hcov. by apply ctx_dom_env_dom_elem. }
+    { by iApply "H1". }
+    iIntros (τ0).
+    iSpecialize ("H2" $! (τ0 :: η) μ δ ξ Hδ).
+    iApply (sem_oval_typed_type_cong _ _ _ _ _
+              (symmetry (interp.ty_tweaken τ2 τ0 η μ δ ξ))).
+    iApply (sem_oval_typed_env_cong with "H2").
+    intros vs. destruct x as [|s]; cbn [ctx_insert fmap list_fmap].
+    { symmetry. apply ctx_tweaken. }
+    { rewrite !env_sem_typed_cons ctx_tweaken. done. }
+  Qed.
+
+  Lemma interp_c_pure_var Δ Γ (x : string) τ :
+    ⊢ ⟨Δ; <[x:=c τ]> Γ⟩ ⊨ₚ Var x ≤log≤ Var x : τ.
+  Proof. iIntros (η μ δ ξ Hδ). iApply sem_oval_typed_var. Qed.
+
+  (* The premise [m m⪯C Γ] interprets to the semantic mode-env subtyping
+     [(interp._mode μ m) ₘ⪯ₑ interp Γ] ([mode_env_sound]), the side
+     condition of [sem_typed_mbang]. *)
+  Lemma interp_c_pure_mbang Δ Γ e m τ :
+    m m⪯C Γ →
+    ⊢ (⟨Δ; Γ⟩ ⊨ₚ e ≤log≤ e : τ) -∗ (⟨Δ; Γ⟩ ⊨ₚ e ≤log≤ e : (![m] τ)%ty).
+  Proof.
+    iIntros (Hm) "#H". iIntros (η μ δ ξ Hδ). simpl.
+    pose proof (mode_env_sound m Γ Hm η μ δ ξ) as Hmode.
+    iApply (sem_typed_mbang (interp._mode μ m)). by iApply "H".
+  Qed.
+
+  (* The body is typed under the shifted context [⤉ Γ]; at the extended
+     type-env [α::η] the shift cancels ([interp.ctx_tweaken]). *)
+  Lemma interp_c_pure_tabs Δ Γ e τ :
+    ⊢ (⟨Δ; ⤉ Γ⟩ ⊨ₚ e ≤log≤ e : τ) -∗ (⟨Δ; Γ⟩ ⊨ₚ e ≤log≤ e : (∀T: τ)%ty).
+  Proof.
+    iIntros "#H" (η μ δ ξ Hδ).
+    iApply (sem_typed_TLam (λ α, interp._ty (α :: η) μ δ τ ξ)).
+    iIntros (α). rewrite /sem_oval_typed /tc_opaque.
+    iModIntro. iIntros (vs) "Henv".
+    iApply "H"; first done. by rewrite interp.ctx_tweaken.
+  Qed.
+
+  (* As [interp_c_pure_tabs], for a row binder ([interp.ctx_rweaken]). *)
+  Lemma interp_c_pure_rabs Δ Γ e τ :
+    ⊢ (⟨Δ; (λ '(x, α), (x, rename_row_type (+1%nat) α)) <$> Γ⟩ ⊨ₚ e ≤log≤ e : τ) -∗
+      (⟨Δ; Γ⟩ ⊨ₚ e ≤log≤ e : (∀R: τ)%ty).
+  Proof.
+    iIntros "#H" (η μ δ ξ Hδ).
+    iApply (sem_typed_RLam (λ θ, interp._ty η μ δ τ (θ :: ξ))).
+    iIntros (θ). rewrite /sem_oval_typed /tc_opaque.
+    iModIntro. iIntros (vs) "Henv".
+    iApply "H"; first done. by rewrite interp.ctx_rweaken.
+  Qed.
+
+  (* As [interp_c_pure_tabs], for a mode binder ([interp.ctx_mweaken]). *)
+  Lemma interp_c_pure_mabs Δ Γ e τ :
+    ⊢ (⟨Δ; (λ '(x, α), (x, α..|[ren (+1%nat) : var → vmode])) <$> Γ⟩ ⊨ₚ
+         e ≤log≤ e : τ) -∗
+      (⟨Δ; Γ⟩ ⊨ₚ e ≤log≤ e : (∀M: τ)%ty).
+  Proof.
+    iIntros "#H" (η μ δ ξ Hδ).
+    iApply (sem_typed_MLam (λ ν, interp._ty η (ν :: μ) δ τ ξ)).
+    iIntros (ν). rewrite /sem_oval_typed /tc_opaque.
+    iModIntro. iIntros (vs) "Henv".
+    iApply "H"; first done. by rewrite interp.ctx_mweaken.
   Qed.
 
   Lemma interp_c_fun_rec Δ Γ Γ' ρ τ κ e f x (m : vmode) :

@@ -108,7 +108,7 @@ Section systems.
     iDestruct "HΓ" as "([%x1 [%x2 [%Hvx Hx]]] & [%g1 [%g2 [%Hvg Hg]]] & _)".
     simplify_map_eq. rewrite /pure_weakestpre.prel /=. iExists _, _, 1%nat, 1%nat.
     iSplit; first (iPureIntro; repeat split; by apply pure_recc).
-    iApply HM. by iApply "Hg".
+    iNext. iApply HM. by iApply "Hg".
   Qed.
 
   (* The closure that takes the client is unrestricted, so it may capture

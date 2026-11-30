@@ -103,6 +103,19 @@ Section env_lemmas_base.
       iFrame.
   Qed.
 
+  Lemma env_sem_typed_dom Γ γ :
+    Γ ⊨ₑ γ ⊢ ⌜∀ y, y ∈ env_dom Γ → y ∈ dom γ⌝.
+  Proof.
+    iInduction Γ as [|[x τ] Γ'] "IH".
+    - iIntros "_ !%". intros y Hy. rewrite env_dom_nil in Hy.
+      by apply not_elem_of_nil in Hy.
+    - rewrite env_sem_typed_cons.
+      iIntros "[(%v1 & %v2 & %Hx & _) HΓ']".
+      iDestruct ("IH" with "HΓ'") as %IH. iPureIntro.
+      intros y Hy. rewrite env_dom_cons in Hy.
+      apply elem_of_cons in Hy as [->|Hy]; [by eapply elem_of_dom_2|by apply IH].
+  Qed.
+
 End env_lemmas_base.
 
 Global Ltac solve_sem_typed_insert :=
