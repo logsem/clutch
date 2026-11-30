@@ -619,6 +619,23 @@ Proof.
     + (* InjR_pure_typed *) iApply sem_oval_typed_injr. 
       apply fundamental_pure in Hp. iPoseProof Hp as "H".
       by iApply "H".
+    + (* Fold_pure_typed *)
+      (* Oval mirror of [TFold]. *)
+      simpl.
+      iApply (sem_oval_typed_fold (λ α, interp._ty (α :: η) μ δ τ ξ)).
+      iApply (sem_oval_typed_type_cong _ _ _ _ _
+                (symmetry (interp.ty_subst_single η μ δ _ τ (μ: τ)%ty))).
+      apply fundamental_pure in Hp. iPoseProof Hp as "H".
+      by iApply "H".
+    + (* Pack_pure_typed *)
+      (* Oval mirror of [TPack]. *)
+      simpl.
+      iApply (sem_oval_typed_pack (λ α, interp._ty (α :: η) μ δ τ ξ)
+                (interp._ty η μ δ τ' ξ)).
+      iApply (sem_oval_typed_type_cong _ _ _ _ _
+                (symmetry (interp.ty_subst_single η μ δ _ τ τ'))).
+      apply fundamental_pure in Hp. iPoseProof Hp as "H".
+      by iApply "H".
     + (* Var_pure_typed *) iApply sem_oval_typed_var.
     + (* BangIntro_pure_typed *)
       (* Now sound after removing [le.TBangRef_le]: the premise [m m⪯C Γ]

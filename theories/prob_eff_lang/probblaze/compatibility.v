@@ -590,6 +590,37 @@ Section compatibility.
     rewrite /sem_ty_sum. iExists a1, a2. iRight. by iFrame.
   Qed.
 
+  (* Pure compatibility: type conversion, recursive and existential types. *)
+  Lemma sem_oval_typed_type_cong Γ e1 e2 (τ τ' : sem_ty Σ) :
+    (τ ≡ τ')%stdpp →
+    sem_oval_typed Γ e1 e2 τ' ⊢ sem_oval_typed Γ e1 e2 τ.
+  Proof.
+    iIntros (Hτ) "#He". rewrite /sem_oval_typed /tc_opaque.
+    iIntros (vs) "!> HΓ /=".
+    iApply (prel_mono with "[] (He HΓ)").
+    iIntros (w1 w2) "H". by iRewrite (Hτ w1 w2).
+  Qed.
+
+  Lemma sem_oval_typed_fold C Γ e1 e2 `{NonExpansive C} :
+    ⊢ sem_oval_typed Γ e1 e2 (C (μₜ α, C α)) -∗
+    sem_oval_typed Γ e1 e2 (μₜ α, C α).
+  Proof.
+    iIntros "#He". rewrite /sem_oval_typed /tc_opaque.
+    iIntros (vs) "!> HΓ /=".
+    iApply (prel_mono with "[] (He HΓ)").
+    iIntros (w1 w2) "H". by iApply sem_ty_rec_unfold.
+  Qed.
+
+  Lemma sem_oval_typed_pack C τ Γ e1 e2 :
+    ⊢ sem_oval_typed Γ e1 e2 (C τ) -∗
+    sem_oval_typed Γ e1 e2 (∃ₜ α, C α).
+  Proof.
+    iIntros "#He". rewrite /sem_oval_typed /tc_opaque.
+    iIntros (vs) "!> HΓ /=".
+    iApply (prel_mono with "[] (He HΓ)").
+    iIntros (w1 w2) "H". by iExists _.
+  Qed.
+
   Lemma sem_oval_typed_var (Γ : env Σ) (x : string) τ :
     ⊢ sem_oval_typed ((x, τ) :: Γ) (Var x) (Var x) τ.
   Proof.

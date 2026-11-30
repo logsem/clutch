@@ -1545,6 +1545,12 @@ with pure_typed  : stringmap unit → ctx → expr → type → Prop :=
 | InjR_pure_typed Δ Γ e τ1 τ2 : 
   Δ ..| Γ ⊢ₚ e : τ2 → Δ ..| Γ ⊢ₚ InjR e : (τ1 + τ2)%ty
 
+| Fold_pure_typed Δ Γ e τ :
+  Δ ..| Γ ⊢ₚ e : τ.[(μ: τ)%ty/] → Δ ..| Γ ⊢ₚ e : (μ: τ)%ty
+
+| Pack_pure_typed Δ Γ e τ τ' :
+  Δ ..| Γ ⊢ₚ e : τ.[τ'/] → Δ ..| Γ ⊢ₚ e : (∃: τ)%ty
+
 | Var_pure_typed Δ Γ (x : string) τ : 
    Δ ..| <[ x :=c τ ]> Γ ⊢ₚ Var x : τ 
 
