@@ -1418,6 +1418,40 @@ Section compatibility.
     iApply brel_value. iIntros. by iFrame.
   Qed.
 
+  (* Replace on a copyable reference: no [MultiT τ], because the old value is
+     moved out of the invariant and the new one moved in.  The invariant stays
+     open across the load, the store and the pure steps between them, which
+     [na_invP] allows.  [ρ ᵣ⪯ₜ τ] carries the value of [e2] across the effects
+     of [e1], as in [sem_typed_store_cpy_gen]. *)
+  Lemma sem_typed_replace_cpy τ ρ Γ1 Γ2 Γ3 e1 e1' e2 e2' `{ ρ ᵣ⪯ₜ τ} :
+    ⊢ sem_typed Γ2 e1 e1' ρ (Refᶜ τ) Γ3 -∗
+    sem_typed Γ1 e2 e2' ρ τ Γ2 -∗
+    sem_typed Γ1 (replace e1 e2) (replace e1' e2') ρ τ Γ3.
+  Proof.
+    iIntros "#He1 #He2 %γ !# /= HΓ1 /=".
+    iApply (brel_bind [AppRCtx _] [AppRCtx _]); [iApply traversable_to_iThy|iApply to_iThy_le_refl|].
+    iApply (brel_wand with "[HΓ1]"); first by iApply "He2".
+    iIntros "!# %v1 %v1' (Hτ & HΓ2) //=".
+    iApply (brel_bind [AppLCtx _; AppRCtx _] [AppLCtx _; AppRCtx _]); [iApply traversable_to_iThy|iApply to_iThy_le_refl|].
+    iApply (brel_wand with "[HΓ2 Hτ]").
+    { iApply (brel_mono_on_prop with "[][Hτ]"); [iApply row_type_sub|iApply "Hτ"|]. by iApply "He1". }
+    iIntros "!# % % (((%l1 & %l2 & -> & -> & #Hinv) & HΓ3) & Hτ) //=".
+    iApply (brel_na_inv _ _ (tyN.@(l1,l2))); [solve_ndisj|].
+    iSplitR; [iApply "Hinv"|].
+    iIntros "[(%w1 & %w2 & Hl1 & Hl2 & Hτw) Hclose]".
+    unfold replace. brel_pures_l. brel_pures_r.
+    iApply (brel_load_l with "Hl1"). iIntros "!> Hl1".
+    iApply (brel_load_r with "Hl2"). iIntros "Hl2".
+    brel_pures_l. brel_pures_r.
+    iApply (brel_store_l with "Hl1"). iIntros "!> Hl1".
+    iApply (brel_store_r with "Hl2"). iIntros "Hl2".
+    brel_pures_l. brel_pures_r.
+    iApply (brel_na_close (∃ w1 w2, l1 ↦ w1 ∗ l2 ↦ₛ w2 ∗ τ w1 w2)%I).
+    iSplitL "Hl1 Hl2 Hτ"; [iNext; iExists _, _; iFrame|].
+    iSplitL "Hclose"; [iApply "Hclose"|].
+    iApply brel_value. iIntros. by iFrame.
+  Qed.
+
   (* Expression-level Store rule for a LINEAR reference ([sem_ty_ref], the
      interpretation of the syntactic [ref τ]), as opposed to the copyable
      [Refᶜ] of [sem_typed_store_cpy_gen].  The stored value is carried

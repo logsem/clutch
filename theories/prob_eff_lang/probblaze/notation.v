@@ -259,6 +259,14 @@ unfold operator to be the identity function. *)
 Definition rec_unfold : val := λ: "x", "x".
 Definition unpack : val := λ: "x" "y", "y" "x".
 
+(* [replace e1 e2] stores [e2] in the reference [e1] and returns the value it
+   held before (Rust's [Cell::replace], Affect's [replace]).  It is a closed
+   function applied to its arguments, so right-to-left evaluation runs [e2]
+   before [e1], as for [e1 <- e2], and each argument is evaluated once.  Write
+   it as a plain application; a ['replace'] notation would make [replace] a
+   keyword and break [unfold replace]. *)
+Definition replace : val := λ: "l" "v", let: "x" := ! "l" in "l" <- "v";; "x".
+
 Notation "'unpack:' x := e1 'in' e2" := (unpack e1%E (Lam x%binder e2%E))
   (at level 200, x at level 1, e1, e2 at level 200, only parsing) : expr_scope.
 

@@ -269,6 +269,10 @@ Proof.
       iApply interp_c_store_refc; [done| |];
         [apply fundamental in Ht1 as Ht | apply fundamental in Ht2 as Ht];
         iPoseProof Ht as "Ht"; by iApply "Ht".
+    + (* ReplaceC_typed *)
+      iApply interp_c_replace_refc; [done| |];
+        [apply fundamental in Ht1 as Ht | apply fundamental in Ht2 as Ht];
+        iPoseProof Ht as "Ht"; by iApply "Ht".
     + (* TLoad *) iApply interp_c_load_ref. 
     + (* TStore *)
       (* Linear-reference store. *)

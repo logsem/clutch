@@ -905,6 +905,19 @@ Lemma interp_c_mode_elim *)
     iApply (sem_typed_store_cpy_gen (interp._ty η μ δ τ ξ)); [iApply "He1"|iApply "He2"].
   Qed.
 
+  Lemma interp_c_replace_refc Δ Γ1 Γ2 Γ3 ρ τ e1 e1' e2 e2' :
+    ρ R⪯T τ →
+    ⊢ (〈Δ; Γ2〉 ⊨ₜ e1 ≤log≤ e1' :ρ: refᶜ τ⫤Γ3) -∗
+    (〈Δ; Γ1〉 ⊨ₜ e2 ≤log≤ e2' :ρ: τ⫤Γ2) -∗
+    (〈Δ; Γ1〉 ⊨ₜ replace e1 e2 ≤log≤ replace e1' e2' :ρ: τ⫤Γ3).
+  Proof.
+    iIntros (Hρτ) "#He1 #He2". iIntros (η μ δ ξ Hδ).
+    iSpecialize ("He1" $! η μ δ ξ Hδ). iSpecialize ("He2" $! η μ δ ξ Hδ).
+    rewrite !lbl_resolve_app !lbl_resolve_val.
+    pose proof (row_type_sub_sound ρ τ Hρτ η μ δ ξ).
+    iApply (sem_typed_replace_cpy (interp._ty η μ δ τ ξ)); [iApply "He1"|iApply "He2"].
+  Qed.
+
   Lemma interp_c_alloctape Δ Γ1 Γ2 ρ e1 e2 :
     ⊢ (〈Δ; Γ1〉 ⊨ₜ e1 ≤log≤ e2 :ρ:TInt⫤Γ2) -∗
     (〈Δ; Γ1〉 ⊨ₜ alloc e1 ≤log≤ alloc e2 :ρ:TTape⫤Γ2).

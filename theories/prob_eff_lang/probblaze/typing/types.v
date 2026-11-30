@@ -1447,6 +1447,9 @@ Inductive typed :
 | AllocC_typed Δ Γ1 e ρ τ Γ2 : Δ .| Γ1 ⊢ₜ e : ρ : τ ⊣ Γ2 → Δ .| Γ1 ⊢ₜ AllocN (Val $ LitV $ LitInt 1) e : ρ : refᶜ τ ⊣ Γ2
 | LoadC_typed Δ Γ1 e ρ τ Γ2 : le.MultiT τ → Δ .| Γ1 ⊢ₜ e : ρ : refᶜ τ ⊣ Γ2 → Δ .| Γ1 ⊢ₜ Load e : ρ : τ ⊣ Γ2
 | StoreC_typed Δ Γ1 Γ2 Γ3 e1 e2 ρ τ : ρ R⪯T τ → Δ .| Γ2 ⊢ₜ e1 : ρ : refᶜ τ ⊣ Γ3 → Δ .| Γ1 ⊢ₜ e2 : ρ : τ ⊣ Γ2 → Δ .| Γ1 ⊢ₜ Store e1 e2 : ρ : () ⊣ Γ3
+(* [replace e1 e2] (notation.v) swaps a new value into a copyable reference and
+   returns the old one; unlike [LoadC_typed] the payload need not be copyable. *)
+| ReplaceC_typed Δ Γ1 Γ2 Γ3 e1 e2 ρ τ : ρ R⪯T τ → Δ .| Γ2 ⊢ₜ e1 : ρ : refᶜ τ ⊣ Γ3 → Δ .| Γ1 ⊢ₜ e2 : ρ : τ ⊣ Γ2 → Δ .| Γ1 ⊢ₜ replace e1 e2 : ρ : τ ⊣ Γ3
                      (* generalized load rule to allow reuse of affine references *)
 | TLoad Δ Γ (x : string) τ : Δ .| <[ x :=c ref τ ]> Γ ⊢ₜ Load (Var x) : RNil : τ ⊣ <[ x :=c ref ⊤ ]> Γ 
                      (* generalized store rule to allow to store a different type *)
