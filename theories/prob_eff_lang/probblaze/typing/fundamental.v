@@ -612,7 +612,7 @@ Proof.
         [ apply fundamental_pure in Hp1; iPoseProof Hp1 as "H1";
           iApply ("H1" $! η μ δ ξ)
         | apply fundamental_pure in Hp2; iPoseProof Hp2 as "H2";
-          iApply ("H2" $! η μ δ ξ) ].
+          iApply ("H2" $! η μ δ ξ) ]; done.
     + (* InjL_pure_typed *) iApply sem_oval_typed_injl.
       apply fundamental_pure in Hp. iPoseProof Hp as "H".
       by iApply "H".
