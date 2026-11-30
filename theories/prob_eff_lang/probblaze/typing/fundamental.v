@@ -109,7 +109,9 @@ Proof.
           end; reflexivity ].
   - intros Hp. induction Hp; intros rm Hdm;
       rewrite ?lbl_resolve_val ?lbl_resolve_var ?lbl_resolve_rec
-              ?lbl_resolve_pair ?lbl_resolve_injl ?lbl_resolve_injr;
+              ?lbl_resolve_pair ?lbl_resolve_injl ?lbl_resolve_injr
+              ?lbl_resolve_app;
+      rewrite ?lbl_resolve_val ?lbl_resolve_rec;
       repeat match goal with
              | IH : ∀ rm, dom rm ## dom Δ → lbl_resolve rm ?e0 = ?e0
                |- context[lbl_resolve rm ?e0] => rewrite (IH rm)
@@ -636,6 +638,27 @@ Proof.
                 (symmetry (interp.ty_subst_single η μ δ _ τ τ'))).
       apply fundamental_pure in Hp. iPoseProof Hp as "H".
       by iApply "H".
+    + (* Unpack_pure_typed *)
+      (* Oval mirror of [TUnpack]: the body IH at the extended type-env
+         [τ0::η] is transported along [sem_oval_typed_env_cong] and
+         [sem_oval_typed_type_cong] using [interp.ctx_tweaken] and
+         [interp.ty_tweaken]. *)
+      simpl. unfold ctx_append. rewrite fmap_app.
+      iApply (sem_oval_typed_unpack (λ τ0, interp._ty (τ0 :: η) μ δ τ ξ)
+                _ _ ((λ '(s, τ0), (s, interp._ty η μ δ τ0 ξ)) <$> Γ2)).
+      { destruct x as [|s]; [done|]. by eapply ctx_dom_env_dom. }
+      { apply fundamental_pure in Hp1. iPoseProof Hp1 as "H1".
+        by iApply "H1". }
+      iIntros (τ0).
+      apply fundamental_pure in Hp2. iPoseProof Hp2 as "H2".
+      iSpecialize ("H2" $! (τ0 :: η) μ δ ξ).
+      iSpecialize ("H2" with "[%]"); first exact Hδ.
+      iApply (sem_oval_typed_type_cong _ _ _ _ _
+                (symmetry (interp.ty_tweaken τ2 τ0 η μ δ ξ))).
+      iApply (sem_oval_typed_env_cong with "H2").
+      intros vs. destruct x as [|s]; cbn [ctx_insert fmap list_fmap].
+      { symmetry. apply ctx_tweaken. }
+      { rewrite !env_sem_typed_cons ctx_tweaken. done. }
     + (* Var_pure_typed *) iApply sem_oval_typed_var.
     + (* BangIntro_pure_typed *)
       (* Now sound after removing [le.TBangRef_le]: the premise [m m⪯C Γ]

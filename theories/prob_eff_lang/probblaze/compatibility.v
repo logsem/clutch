@@ -598,7 +598,7 @@ Section compatibility.
     iIntros (Hτ) "#He". rewrite /sem_oval_typed /tc_opaque.
     iIntros (vs) "!> HΓ /=".
     iApply (prel_mono with "[] (He HΓ)").
-    iIntros (w1 w2) "H". by iRewrite (Hτ w1 w2).
+    iIntros (w1 w2) "H". rewrite (Hτ w1 w2). iExact "H".
   Qed.
 
   Lemma sem_oval_typed_fold C Γ e1 e2 `{NonExpansive C} :
@@ -619,6 +619,55 @@ Section compatibility.
     iIntros (vs) "!> HΓ /=".
     iApply (prel_mono with "[] (He HΓ)").
     iIntros (w1 w2) "H". by iExists _.
+  Qed.
+
+  Lemma sem_oval_typed_env_cong (Γ Γ' : env Σ) e1 e2 τ :
+    (∀ vs, Γ ⊨ₑ vs ⊣⊢ Γ' ⊨ₑ vs) →
+    sem_oval_typed Γ' e1 e2 τ ⊢ sem_oval_typed Γ e1 e2 τ.
+  Proof.
+    iIntros (Hvs) "#He". rewrite /sem_oval_typed /tc_opaque.
+    iIntros (vs) "!> HΓ". iApply "He". by rewrite -Hvs.
+  Qed.
+
+  Lemma sem_oval_typed_unpack C κ Γ1 Γ2 (x : binder) e1 e1' e2 e2' :
+    (match x with BNamed s => s ∉ env_dom Γ2 | BAnon => True end) →
+    ⊢ sem_oval_typed Γ1 e1 e1' (∃ₜ α, C α) -∗
+    (∀ τ, sem_oval_typed
+            (match x with BNamed s => (s, C τ) :: Γ2 | BAnon => Γ2 end)
+            e2 e2' κ) -∗
+    sem_oval_typed (Γ1 ++ Γ2) (unpack: x := e1 in e2)%E
+      (unpack: x := e1' in e2')%E κ.
+  Proof.
+    iIntros (Hx) "#He1 #He2". rewrite /sem_oval_typed /tc_opaque.
+    iIntros (vs) "!> HΓ /=".
+    iDestruct (env_sem_typed_app with "HΓ") as "(HΓ1 & HΓ2)".
+    iDestruct ("He1" with "HΓ1") as "H1".
+    iDestruct (prel_steps_to_val with "H1")
+      as (v1 v1' n1 n1') "(%Hs1 & %Hs1' & (%τ & Hτ))".
+    destruct x as [|s].
+    - iDestruct ("He2" $! τ with "[HΓ2]") as "H2"; first done.
+      iDestruct (prel_steps_to_val with "H2")
+        as (w w' m m') "(%Hs2 & %Hs2' & Hκ)".
+      destruct (unpack_nsteps _ v1 _ BAnon (subst_map (fst <$> vs) e2) Hs1) as [k Hk].
+      destruct (unpack_nsteps _ v1' _ BAnon (subst_map (snd <$> vs) e2') Hs1') as [k' Hk'].
+      iApply (prel_of_steps _ _ w w' (k + m) (k' + m')); [|  |done].
+      + eapply nsteps_trans; [exact Hk|exact Hs2].
+      + eapply nsteps_trans; [exact Hk'|exact Hs2'].
+    - iAssert (((s, C τ) :: Γ2) ⊨ₑ (<[s:=(v1,v1')]> vs))%I
+        with "[HΓ2 Hτ]" as "Henv".
+      { rewrite env_sem_typed_cons. iSplitL "Hτ".
+        { iExists v1, v1'. iSplitR "Hτ"; [iPureIntro; by simplify_map_eq|iFrame]. }
+        iApply (bi.equiv_entails_1_1 _ _
+                  (env_sem_typed_insert Γ2 vs s (v1,v1') Hx) with "HΓ2"). }
+      iDestruct ("He2" $! τ with "Henv") as "H2".
+      iEval (rewrite !fmap_insert /= !subst_map_insert) in "H2".
+      iDestruct (prel_steps_to_val with "H2")
+        as (w w' m m') "(%Hs2 & %Hs2' & Hκ)".
+      destruct (unpack_nsteps _ v1 _ (BNamed s) (subst_map (binder_delete s (fst <$> vs)) e2) Hs1) as [k Hk].
+      destruct (unpack_nsteps _ v1' _ (BNamed s) (subst_map (binder_delete s (snd <$> vs)) e2') Hs1') as [k' Hk'].
+      iApply (prel_of_steps _ _ w w' (k + m) (k' + m')); [|  |done].
+      + eapply nsteps_trans; [exact Hk|exact Hs2].
+      + eapply nsteps_trans; [exact Hk'|exact Hs2'].
   Qed.
 
   Lemma sem_oval_typed_var (Γ : env Σ) (x : string) τ :

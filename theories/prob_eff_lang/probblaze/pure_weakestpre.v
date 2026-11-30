@@ -248,3 +248,59 @@ Proof.
       exact (pure_injrc a2 I). }
   iExists a1, a2. by iFrame.
 Qed.
+
+(* Conversely, a [prel] follows from pure reductions of both sides to values
+   related by [Φ]. *)
+Lemma prel_of_steps `{Σ : gFunctors} e1 e2 (v1 v2 : val) n1 n2
+  (Φ : val → val → iProp Σ) :
+  nsteps pure_step n1 e1 (of_val v1) → nsteps pure_step n2 e2 (of_val v2) →
+  Φ v1 v2 ⊢ prel e1 e2 Φ.
+Proof.
+  intros H1 H2. rewrite /prel.
+  destruct (to_val e1) eqn:E1, (to_val e2) eqn:E2.
+  - apply of_to_val in E1, E2; subst.
+    pose proof (nsteps_pure_step_det _ _ _ _ _
+      (ltac:(apply nsteps_O) : nsteps pure_step 0 (of_val v) (of_val v)) H1) as ->.
+    pose proof (nsteps_pure_step_det _ _ _ _ _
+      (ltac:(apply nsteps_O) : nsteps pure_step 0 (of_val v0) (of_val v0)) H2) as ->.
+    done.
+  - apply of_to_val in E1; subst.
+    pose proof (nsteps_pure_step_det _ _ _ _ _
+      (ltac:(apply nsteps_O) : nsteps pure_step 0 (of_val v) (of_val v)) H1) as ->.
+    iIntros "H". iExists v2. iFrame. iExists n2. by iPureIntro.
+  - apply of_to_val in E2; subst.
+    pose proof (nsteps_pure_step_det _ _ _ _ _
+      (ltac:(apply nsteps_O) : nsteps pure_step 0 (of_val v) (of_val v)) H2) as ->.
+    iIntros "H". iExists v1. iFrame. iExists n1. by iPureIntro.
+  - iIntros "H". iExists v1, v2, n1, n2. iFrame. by iPureIntro.
+Qed.
+
+(* [unpack E (λ: x, e)] reduces to the body once [E] reduces to a value. *)
+Lemma unpack_nsteps (E : expr) (v : val) k (x : binder) (e : expr) :
+  nsteps pure_step k E (of_val v) →
+  ∃ m, nsteps pure_step m (unpack E (Lam x e)) (val_subst' x v e).
+Proof.
+  intros Hs. unfold unpack.
+  eexists.
+  refine (nsteps_trans 1 _ _ _ _ _ _).
+  { eapply (pure_step_nsteps_ctx [AppRCtx _]).
+    apply pure_exec; done. }
+  refine (nsteps_trans k _ _ _ _ _ _).
+  { eapply (pure_step_nsteps_ctx [AppLCtx _; AppRCtx _]). exact Hs. }
+  refine (nsteps_trans 1 _ _ _ _ _ _).
+  { eapply (pure_step_nsteps_ctx [AppLCtx _]).
+    apply pure_exec; done. }
+  cbn [fill val_subst' val_subst].
+  simpl.
+  refine (nsteps_trans 1 _ _ _ _ _ _).
+  { eapply (pure_step_nsteps_ctx [AppLCtx _]).
+    apply pure_exec; done. }
+  cbn [fill].
+  refine (nsteps_trans 1 _ _ _ _ _ _).
+  { apply pure_exec; done. }
+  cbn.
+  case_decide as Hy; [|exfalso; apply Hy; reflexivity].
+  assert (Hb : nsteps pure_step 1 (App (Val (RecV BAnon x e)) (Val v))
+    (val_subst' x v (val_subst' BAnon (RecV BAnon x e) e))) by (apply pure_exec; done).
+  exact Hb.
+Qed.
