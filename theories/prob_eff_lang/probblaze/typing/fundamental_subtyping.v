@@ -395,6 +395,7 @@ Section fundamental_subtyping.
       + by iIntros (????) "!# #HD !# % % _".
       + by iApply ty_le_TArrow; last by iApply fundamental_row. 
       + iIntros (????) "!# #HD"; iApply ty_le_ref; by iApply fundamental_type.
+      + iIntros (????) "!# #HD"; iApply ty_le_ref_cpy; by iApply fundamental_type.
       + by iApply ty_le_TForall.
       + by iApply ty_le_RForall.
       + by iApply ty_le_MForall.
@@ -412,6 +413,7 @@ Section fundamental_subtyping.
       + iIntros (????) "!# #HD"; iApply ty_le_mbang_comp.
         * by iApply fundamental_mode.
         * by iApply fundamental_type.
+      + iIntros (????) "!# #HD"; iApply ty_le_mbang_intro_ref_cpy.
       + iIntros (????) "!# #HD"; iApply ty_le_mbang_prod.
       + iIntros (????) "!# #HD"; iApply ty_le_mbang_prod_inv.
       + iIntros (????) "!# #HD"; iApply ty_le_mbang_sum.

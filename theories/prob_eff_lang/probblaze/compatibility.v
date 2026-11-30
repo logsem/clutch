@@ -1351,12 +1351,11 @@ Section compatibility.
     iIntros "!# % % (Hτ & HΓ2) /=".
     iApply brel_alloc_l. iIntros (l1) "!> Hl1".
     iApply brel_alloc_r. iIntros (l2) "Hl2".
-    iIntros "Hd Hl".
-    iApply (rel_inv_alloc (tyN.@(l1,l2)) (∃ w1 w2, l1 ↦ w1 ∗ l2 ↦ₛ w2 ∗ τ w1 w2)%I with "[Hl1 Hl2 Hτ]"); [iFrame|].
+    iApply (brel_na_alloc (∃ w1 w2, l1 ↦ w1 ∗ l2 ↦ₛ w2 ∗ τ w1 w2)%I (tyN.@(l1,l2))).
+    iSplitL "Hl1 Hl2 Hτ"; [iNext; iExists _, _; iFrame|].
     iIntros "#Hinv".
-    iApply rel_value.
-    iFrame. iExists l1, l2.
-    by auto.
+    iApply brel_value. iIntros "Hown !>". iFrame.
+    iExists l1, l2. iFrame "Hinv". by auto.
   Qed. 
 
   Lemma sem_typed_load_cpy τ ρ Γ1 Γ2 e1 e2 `{! MultiT τ } :
@@ -1367,14 +1366,14 @@ Section compatibility.
     iApply (brel_bind [LoadCtx] [LoadCtx]); [iApply traversable_to_iThy|iApply to_iThy_le_refl|].
     iApply (brel_wand with "[HΓ1]"); first by iApply "He".
     iIntros "!# % % ((%l1 & %l2 & -> & -> & #Hinv) & HΓ2) //=".
-    iApply (brel_atomic_l _ []).
-    iIntros (K') "Hj".
-    iMod (inv_acc _ (tyN.@(l1,l2)) with "Hinv") as "[(%&%&>Hl1&>Hl2&#Hτ) Hclose]"; first done.
-    iModIntro. 
-    iMod (step_load with "[$Hj $Hl2]") as "[Hj Hl2]". 
-    iApply (wp_load with "Hl1"). iIntros "!> Hl1".
-    iMod ("Hclose" with "[Hl1 Hl2]") as "_"; [iExists _,_; by iFrame|].
-    iModIntro. iExists _. iFrame. simpl.
+    iApply (brel_na_inv _ _ (tyN.@(l1,l2))); [solve_ndisj|].
+    iSplitR; [iApply "Hinv"|].
+    iIntros "[(%w1 & %w2 & Hl1 & Hl2 & #Hτ) Hclose]".
+    iApply (brel_load_l with "Hl1"). iIntros "!> Hl1".
+    iApply (brel_load_r with "Hl2"). iIntros "Hl2".
+    iApply (brel_na_close (∃ w1 w2, l1 ↦ w1 ∗ l2 ↦ₛ w2 ∗ τ w1 w2)%I).
+    iSplitL "Hl1 Hl2"; [iNext; iExists _, _; iFrame "∗ #"|].
+    iSplitL "Hclose"; [iApply "Hclose"|].
     iApply brel_value. iIntros. by iFrame.
   Qed.
 
@@ -1408,15 +1407,15 @@ Section compatibility.
     iApply (brel_wand with "[HΓ2 Hτ]").
     { iApply (brel_mono_on_prop with "[][Hτ]"); [iApply row_type_sub|iApply "Hτ"|]. by iApply "He1". }
     iIntros "!# % % (((%l1 & %l2 & -> & -> & #Hinv) & HΓ3) & Hτ) //=".
-    iApply (brel_atomic_l _ []).
-    iIntros (K') "Hj". 
-    iMod (inv_acc _ (tyN.@(l1,l2)) with "Hinv") as "[(%&%&>Hl1&>Hl2&Hτw) Hclose]"; first done.
-    iModIntro. iApply spec_update_wp.
-    iMod (step_store with "[$Hj $Hl2]") as "[Hj Hl2]". iModIntro.
-    iApply (wp_store with "Hl1"). iIntros "!> Hl1".
-    iMod ("Hclose" with "[Hl1 Hl2 Hτ]") as "_"; [iExists _,_; iFrame|].
-    iModIntro. iExists _. iFrame. iApply brel_value.
-    iIntros. by iFrame.
+    iApply (brel_na_inv _ _ (tyN.@(l1,l2))); [solve_ndisj|].
+    iSplitR; [iApply "Hinv"|].
+    iIntros "[(%w1 & %w2 & Hl1 & Hl2 & Hτw) Hclose]".
+    iApply (brel_store_l with "Hl1"). iIntros "!> Hl1".
+    iApply (brel_store_r with "Hl2"). iIntros "Hl2".
+    iApply (brel_na_close (∃ w1 w2, l1 ↦ w1 ∗ l2 ↦ₛ w2 ∗ τ w1 w2)%I).
+    iSplitL "Hl1 Hl2 Hτ"; [iNext; iExists _, _; iFrame|].
+    iSplitL "Hclose"; [iApply "Hclose"|].
+    iApply brel_value. iIntros. by iFrame.
   Qed.
 
   (* Expression-level Store rule for a LINEAR reference ([sem_ty_ref], the
