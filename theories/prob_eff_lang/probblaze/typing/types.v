@@ -1536,9 +1536,9 @@ with pure_typed  : stringmap unit → ctx → expr → type → Prop :=
   f ∉ ctx_dom Γ1 → x ∉ ctx_dom Γ1 →
   Δ .| <[ x :=c τ ]> <[ f :=c (τ -{ ρ }-[m]-> κ)%ty ]> Γ1 ⊢ₜ e : ρ : κ ⊣ [] → Δ ..| Γ1 ⊢ₚ Rec f x e : (τ -{ ρ }-[m]-> κ)%ty
 
-| Pair_pure_typed Δ Γ e1 e2 τ1 τ2 :
-  le.MultiC Γ →
-  Δ ..| Γ ⊢ₚ e1 : τ1 → Δ ..| Γ ⊢ₚ e2 : τ2 → Δ ..| Γ ⊢ₚ Pair e1 e2 : (τ1 * τ2)%ty
+| Pair_pure_typed Δ Γ1 Γ2 e1 e2 τ1 τ2 :
+  Δ ..| Γ1 ⊢ₚ e1 : τ1 → Δ ..| Γ2 ⊢ₚ e2 : τ2 →
+  Δ ..| (Γ1 ;; Γ2) ⊢ₚ Pair e1 e2 : (τ1 * τ2)%ty
 
 | InjL_pure_typed Δ Γ e τ1 τ2 : 
   Δ ..| Γ ⊢ₚ e : τ1 → Δ ..| Γ ⊢ₚ InjL e : (τ1 + τ2)%ty

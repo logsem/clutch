@@ -548,16 +548,16 @@ Section compatibility.
   Qed.
 
   (* Pure compatibility: pairs and injections at the oval level. *)
-  Lemma sem_oval_typed_pair (Γ : env Σ) e1 e1' e2 e2' τ κ
-    `{! ∀ vs, Persistent (Γ ⊨ₑ vs)} :
-    ⊢ sem_oval_typed Γ e1 e1' τ -∗
-    sem_oval_typed Γ e2 e2' κ -∗
-    sem_oval_typed Γ (Pair e1 e2) (Pair e1' e2') (sem_ty_prod τ κ).
+  Lemma sem_oval_typed_pair (Γ1 Γ2 : env Σ) e1 e1' e2 e2' τ κ :
+    ⊢ sem_oval_typed Γ1 e1 e1' τ -∗
+    sem_oval_typed Γ2 e2 e2' κ -∗
+    sem_oval_typed (Γ1 ++ Γ2) (Pair e1 e2) (Pair e1' e2') (sem_ty_prod τ κ).
   Proof.
     iIntros "#H1 #H2". rewrite /sem_oval_typed /tc_opaque.
-    iIntros (vs) "!> #HΓ /=".
-    iDestruct ("H1" with "HΓ") as "H1'".
-    iDestruct ("H2" with "HΓ") as "H2'".
+    iIntros (vs) "!> HΓ /=".
+    iDestruct (env_sem_typed_app with "HΓ") as "(HΓ1 & HΓ2)".
+    iDestruct ("H1" with "HΓ1") as "H1'".
+    iDestruct ("H2" with "HΓ2") as "H2'".
     iPoseProof (prel_pair with "H1' H2'") as "Hp".
     iApply (prel_mono with "[] Hp").
     iIntros (w1 w2) "(%a1 & %a2 & %b1 & %b2 & %Hw1 & %Hw2 & HΦ & HΨ)".

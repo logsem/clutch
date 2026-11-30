@@ -605,13 +605,10 @@ Proof.
       iApply (interp_c_pure_fun_rec with "[]"); try done.
       by iApply fundamental.
     + (* Pair_pure_typed *)
-      (* Now sound after removing [le.TBangRef_le] and adding the
-         [le.MultiC Γ] premise: it interprets to [MultiE (interp Γ)] (via
-         [interp.multi_env_sound]), which (through [multi_env_persistent])
-         discharges the [∀ vs, Persistent (Γ ⊨ₑ vs)] side condition of
-         [sem_oval_typed_pair], needed to build the product [prel]. *)
-      simpl. pose proof (multi_env_sound Γ H η μ δ ξ) as HME.
-      by iApply sem_oval_typed_pair;
+      (* Split contexts: each component is typed in its own context, and
+         [sem_oval_typed_pair] splits the environment of [Γ1 ;; Γ2]. *)
+      simpl. unfold ctx_append. rewrite fmap_app.
+      iApply sem_oval_typed_pair;
         [ apply fundamental_pure in Hp1; iPoseProof Hp1 as "H1";
           iApply ("H1" $! η μ δ ξ)
         | apply fundamental_pure in Hp2; iPoseProof Hp2 as "H2";
