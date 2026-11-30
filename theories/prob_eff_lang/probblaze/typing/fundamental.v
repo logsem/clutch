@@ -599,7 +599,8 @@ Proof.
     + (* MAbs_pure_typed *)
       iApply (interp_c_pure_mabs with "[]"); try done. by iApply fundamental_pure.
     + (* Sub_pure_typed *)
-      iApply (interp_c_pure_sub with "[]"); try done. by iApply fundamental_pure.
+      iApply (interp_c_pure_sub _ _ Γ' _ _ κ with "[]"); try done.
+      by iApply fundamental_pure.
       Set Printing All.
       Unshelve.
       { eapply H. }

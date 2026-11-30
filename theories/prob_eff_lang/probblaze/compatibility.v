@@ -601,13 +601,16 @@ Section compatibility.
     iIntros (w1 w2) "H". rewrite (Hτ w1 w2). iExact "H".
   Qed.
 
-  Lemma sem_oval_typed_sub Γ e1 e2 κ τ :
-    ⊢ κ ≤ₜ τ -∗ sem_oval_typed Γ e1 e2 κ -∗ sem_oval_typed Γ e1 e2 τ.
+  (* Mirror of [sem_typed_sub]: contravariant in the context, covariant in
+     the type. *)
+  Lemma sem_oval_typed_sub Γ Γ' e1 e2 τ' τ :
+    ⊢ Γ ≤ₑ Γ' -∗ τ' ≤ₜ τ -∗
+      sem_oval_typed Γ' e1 e2 τ' -∗ sem_oval_typed Γ e1 e2 τ.
   Proof.
-    iIntros "#Hle #He". rewrite /sem_oval_typed /tc_opaque.
-    iIntros (vs) "!> HΓ /=".
-    iApply (prel_mono with "[] (He HΓ)").
-    iIntros (w1 w2) "H". by iApply "Hle".
+    iIntros "#HΓle #Hτle #He !# %vs HΓ /=".
+    iDestruct ("HΓle" with "HΓ") as "HΓ'".
+    iApply (prel_mono with "[] (He HΓ')").
+    iIntros (w1 w2) "H". by iApply "Hτle".
   Qed.
 
   Lemma sem_oval_typed_fold C Γ e1 e2 `{NonExpansive C} :
@@ -628,14 +631,6 @@ Section compatibility.
     iIntros (vs) "!> HΓ /=".
     iApply (prel_mono with "[] (He HΓ)").
     iIntros (w1 w2) "H". by iExists _.
-  Qed.
-
-  Lemma sem_oval_typed_env_cong (Γ Γ' : env Σ) e1 e2 τ :
-    (∀ vs, Γ ⊨ₑ vs ⊣⊢ Γ' ⊨ₑ vs) →
-    sem_oval_typed Γ' e1 e2 τ ⊢ sem_oval_typed Γ e1 e2 τ.
-  Proof.
-    iIntros (Hvs) "#He". rewrite /sem_oval_typed /tc_opaque.
-    iIntros (vs) "!> HΓ". iApply "He". by rewrite -Hvs.
   Qed.
 
   (* Unfolding takes one step ([rec_unfold] is [λ x, x]); that step pays for

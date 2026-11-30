@@ -97,6 +97,31 @@ Section compatibility_interp.
       apply Hcov. by eapply ctx_dom_fmap_elem.
   Qed.
 
+  Lemma elem_of_ctx_dom y (Γ : ctx) : y ∈ ctx_dom Γ ↔ y ∈ Γ.*1.
+  Proof.
+    induction Γ as [|[s α] Γ IH].
+    - rewrite /ctx_dom /=. split; intros Hy.
+      + by apply elem_of_empty in Hy.
+      + by apply elem_of_nil in Hy.
+    - change (y ∈ {[s]} ∪ ctx_dom Γ ↔ y ∈ s :: Γ.*1).
+      by rewrite elem_of_union elem_of_singleton elem_of_cons IH.
+  Qed.
+
+  (* Context subsumption only drops or retypes entries, so the variables of
+     the smaller context are among those of the larger one. *)
+  Lemma ctx_le_dom_elem D (Γ Γ' : ctx) y :
+    D ⊢ₗ Γ ≤C Γ' → y ∈ ctx_dom Γ' → y ∈ ctx_dom Γ.
+  Proof.
+    rewrite !elem_of_ctx_dom. revert Γ.
+    induction Γ' as [|[x t] Γ' IH]; intros Γ Hle Hy; first by apply elem_of_nil in Hy.
+    destruct Hle as (t' & pre & post & -> & _ & Hle).
+    rewrite fmap_app elem_of_app /= elem_of_cons.
+    simpl in Hy. apply elem_of_cons in Hy as [->|Hy]; [by right; left|].
+    assert (Hpp : y ∈ (pre ++ post).*1) by exact (IH _ Hle Hy).
+    rewrite fmap_app elem_of_app in Hpp.
+    destruct Hpp as [?|?]; [by left|by right; right].
+  Qed.
+
   (* [e] reduces to a value under every substitution covering [Γ], whatever
      the label resolution.  Pure-typed terms have this property
      ([pure_terminates] below). *)
@@ -158,7 +183,9 @@ Section compatibility_interp.
     - (* MAbs *)
       apply IHHp. intros y Hy. apply Hcov.
       by eapply ctx_dom_fmap_elem.
-    - (* Sub *) by apply IHHp.
+    - (* Sub *)
+      apply IHHp. intros y Hy. apply Hcov.
+      eapply ctx_le_dom_elem; [eassumption|exact Hy].
   Qed.
 
 
@@ -633,12 +660,12 @@ Lemma disjointness_ctx_sem_jugdment Γ1 e e' η μ δ ρ ξ τ Γ2 :
     { by iApply "H1". }
     iIntros (τ0).
     iSpecialize ("H2" $! (τ0 :: η) μ δ ξ Hδ).
-    iApply (sem_oval_typed_type_cong _ _ _ _ _
-              (symmetry (interp.ty_tweaken τ2 τ0 η μ δ ξ))).
-    iApply (sem_oval_typed_env_cong with "H2").
-    intros vs. destruct x as [|s]; cbn [ctx_insert fmap list_fmap].
-    { symmetry. apply ctx_tweaken. }
-    { rewrite !env_sem_typed_cons ctx_tweaken. done. }
+    iApply (sem_oval_typed_sub with "[] [] H2").
+    - rewrite /env_le /tc_opaque. iIntros "!> %γ H".
+      destruct x as [|s]; cbn [ctx_insert fmap list_fmap].
+      + by rewrite ctx_tweaken.
+      + rewrite !env_sem_typed_cons ctx_tweaken. iDestruct "H" as "[$ $]".
+    - iEval (rewrite (interp.ty_tweaken τ2 τ0 η μ δ ξ)). iApply ty_le_refl.
   Qed.
 
   Lemma interp_c_pure_var Δ Γ (x : string) τ :
@@ -694,17 +721,18 @@ Lemma disjointness_ctx_sem_jugdment Γ1 e e' η μ δ ρ ξ τ Γ2 :
     iApply "H"; first done. by rewrite interp.ctx_mweaken.
   Qed.
 
-  (* Type subsumption: the syntactic [∅ ⊢ₗ κ ≤T τ] is sound for every
-     interpretation ([fundamental_type], with the trivially satisfied empty
-     disjointness context). *)
-  Lemma interp_c_pure_sub Δ Γ e τ κ :
-    ∅ ⊢ₗ κ ≤T τ →
-    ⊢ (⟨Δ; Γ⟩ ⊨ₚ e ≤log≤ e : κ) -∗ (⟨Δ; Γ⟩ ⊨ₚ e ≤log≤ e : τ).
+  (* Subsumption: the syntactic [∅ ⊢ₗ Γ ≤C Γ'] and [∅ ⊢ₗ κ ≤T τ] are sound
+     for every interpretation ([ctx_le_sound], [fundamental_type]), with the
+     trivially satisfied empty disjointness context. *)
+  Lemma interp_c_pure_sub Δ Γ Γ' e τ κ :
+    ∅ ⊢ₗ Γ ≤C Γ' → ∅ ⊢ₗ κ ≤T τ →
+    ⊢ (⟨Δ; Γ'⟩ ⊨ₚ e ≤log≤ e : κ) -∗ (⟨Δ; Γ⟩ ⊨ₚ e ≤log≤ e : τ).
   Proof.
-    iIntros (Hle) "#H". iIntros (η μ δ ξ Hδ).
-    apply fundamental_type in Hle.
-    iApply (sem_oval_typed_sub with "[] []").
-    - iApply Hle. iApply erase_ctx_empty.
+    iIntros (HΓ Hτ) "#H". iIntros (η μ δ ξ Hδ).
+    apply ctx_le_sound in HΓ. apply fundamental_type in Hτ.
+    iApply (sem_oval_typed_sub with "[] [] []").
+    - iApply HΓ. iApply erase_ctx_empty.
+    - iApply Hτ. iApply erase_ctx_empty.
     - by iApply "H".
   Qed.
 
