@@ -201,7 +201,7 @@ Section auth2_sig_proof.
         { eq_pures_lr. try (try eq_pures_l). try (try eq_pures_r). iApply "IH". }
         eq_pures_l. eq_pures_r.
         eq_reshape_l (sig_vk_eq _ _). eq_reshape_r (sig_vk_eq _ _).
-        iApply eq_vk_eq_refl; first done. simpl. eq_pures_l. eq_pures_r.
+        iApply vk_eq_refl; first done. simpl. eq_pures_l. eq_pures_r.
         iApply (eq_na_open _ _ (NA2 .@ "ab")); first solve_ndisj. iFrame "Iab".
         iIntros "[>[(Hsl & Hsr & Hb)|(%g0 & Hsl & Hsr & Hb)] Hclose]".
         + eq_load_l. eq_load_r.
@@ -292,7 +292,7 @@ Section auth2_sig_proof.
       { eq_pures_lr. try (try eq_pures_l). try (try eq_pures_r). iApply "IH". }
       eq_pures_l. eq_pures_r.
       eq_reshape_l (sig_vk_eq _ _). eq_reshape_r (sig_vk_eq _ _).
-      iApply eq_vk_eq_refl; first done. simpl. eq_pures_l. eq_pures_r.
+      iApply vk_eq_refl; first done. simpl. eq_pures_l. eq_pures_r.
       iApply (eq_na_open _ _ (NA2 .@ "ba")); first solve_ndisj. iFrame "Iba".
       iIntros "[>[(Hsl & Hsr & Hb)|(%g0 & Hsl & Hsr & Hb)] Hclose]".
       + eq_load_l. eq_load_r.
@@ -311,13 +311,13 @@ Section auth2_sig_proof.
           try (try eq_pures_l). try (try eq_pures_r). iApply "IH".
   Qed.
 
-  (* The simulator, for any two signature modules. *)
-  Lemma S2_eq (sA sB : val) :
-    (⊢ ⟪ Mod NoAdv SigPorts ⟫ sA sA) → (⊢ ⟪ Mod NoAdv SigPorts ⟫ sB sB) →
-    ⊢ ⟪ Mod AuthNet2 Net ⟫ (S2 sA sB) (S2 sA sB).
+  (* The simulator, at one row, for two signature modules that may differ
+     on the two sides: it instantiates each once. *)
+  Lemma S2_arr (θ : sem_row Σ) (sAl sAr sBl sBr : val) :
+    ⊢ ⟪ NoAdv θ ⊸ SigPorts θ ⟫ sAl sAr -∗ ⟪ NoAdv θ ⊸ SigPorts θ ⟫ sBl sBr -∗
+      ⟪ AuthNet2 θ ⊸ Net θ ⟫ (S2 sAl sBl) (S2 sAr sBr).
   Proof.
-    intros HsA HsB. rewrite /Mod /ModM. iEval (rewrite eq_lift_forall). iIntros (θ).
-    iModIntro. iApply eq_lift_arr. iIntros (advl advr) "Hadv".
+    iIntros "HsA HsB". iApply eq_lift_arr. iIntros (advl advr) "Hadv".
     rewrite /AuthNet2 /IProd. iEval (rewrite eq_lift_prod) in "Hadv".
     iDestruct "Hadv" as (rul rur nl nr) "(-> & -> & Hru & Hnet)".
     iEval (rewrite eq_lift_prod) in "Hru". iDestruct "Hru" as (ral rar ul ur) "(-> & -> & Hra & Hu)".
@@ -338,23 +338,20 @@ Section auth2_sig_proof.
     { iApply (row_le_trans _ ⟨⟩%R); [iApply row_le_mfbang_elim_nil|iApply row_le_nil]. }
     rewrite /S2 /S2_body. eq_pures_l. eq_pures_r.
     (* The two signature modules. *)
-    iPoseProof HsA as "HsA". iEval (rewrite /Mod /ModM eq_lift_forall) in "HsA".
-    iSpecialize ("HsA" $! θ).
-    eq_reshape_l (sA _). eq_reshape_r (sA _).
-    iApply (eq_call_frame ⟨⟩%R ⟨⟩%R 𝟙%T (SigPorts θ) emp%I with "H0 HsA [] [//]");
-      try (intros; apply _).
+    iAssert (⎡(⟨⟩%R : sem_row Σ) ≤ᵣ ⟨⟩%R⎤)%I as "#Hnn"; first by iApply row_le_refl.
+    eq_reshape_l (sAl _). eq_reshape_r (sAr _).
+    iApply (eq_call_frame_aff_nil ⟨⟩%R 𝟙%T (SigPorts θ) (⟪ NoAdv θ ⊸ SigPorts θ ⟫ sBl sBr)%I
+              with "Hnn HsA [] HsB"); try (intros; apply _).
     { by iEval (rewrite eq_lift_unit). }
-    iIntros "!>" (pl pr) "Hp _". rewrite /SigPorts. iEval (rewrite eq_lift_prod) in "Hp".
+    iIntros "!>" (pl pr) "Hp HsB". rewrite /SigPorts. iEval (rewrite eq_lift_prod) in "Hp".
     iDestruct "Hp" as (snl snr vfAl vfAr) "(-> & -> & Hsigner & #HvfA)".
     iEval (rewrite eq_lift_prod) in "Hsigner".
     iDestruct "Hsigner" as (vkA vkA' siAl siAr) "(-> & -> & Hvk & HsignA)".
     iEval (rewrite (eq_ground_gnd vk_ok)) in "Hvk". iDestruct "Hvk" as %[<- HvkA].
     simpl. eq_pures_l. eq_pures_r.
-    iPoseProof HsB as "HsB". iEval (rewrite /Mod /ModM eq_lift_forall) in "HsB".
-    iSpecialize ("HsB" $! θ).
-    eq_reshape_l (sB _). eq_reshape_r (sB _).
-    iApply (eq_call_frame ⟨⟩%R ⟨⟩%R 𝟙%T (SigPorts θ) (⟪ 𝔾 -{ ⟨⟩ }-∘ SG ⟫ siAl siAr)%I
-              with "H0 HsB [] HsignA"); try (intros; apply _).
+    eq_reshape_l (sBl _). eq_reshape_r (sBr _).
+    iApply (eq_call_frame_aff_nil ⟨⟩%R 𝟙%T (SigPorts θ) (⟪ 𝔾 -{ ⟨⟩ }-∘ SG ⟫ siAl siAr)%I
+              with "Hnn HsB [] HsignA"); try (intros; apply _).
     { by iEval (rewrite eq_lift_unit). }
     iIntros "!>" (pl pr) "Hp HsignA". rewrite /SigPorts. iEval (rewrite eq_lift_prod) in "Hp".
     iDestruct "Hp" as (snl snr vfBl vfBr) "(-> & -> & Hsigner & #HvfB)".
@@ -510,6 +507,27 @@ Section auth2_sig_proof.
       + eq_pures_l. eq_pures_r. iApply eq_value. iModIntro. by iEval (rewrite eq_lift_unit).
       + eq_pures_lr. try (try eq_pures_l). try (try eq_pures_r). iApply "IH".
   Qed.
+
+  (* The simulator, in either mode. *)
+  Lemma S2_sem m (sAl sAr sBl sBr : val) :
+    ⊢ ⟪ ModM m NoAdv SigPorts ⟫ sAl sAr -∗ ⟪ ModM m NoAdv SigPorts ⟫ sBl sBr -∗
+      ⟪ ModM m AuthNet2 Net ⟫ (S2 sAl sBl) (S2 sAr sBr).
+  Proof.
+    iIntros "HsA HsB". rewrite /ModM. iEval (rewrite eq_lift_forall) in "HsA".
+    iEval (rewrite eq_lift_forall) in "HsB". iEval (rewrite eq_lift_forall). iIntros (θ).
+    iSpecialize ("HsA" $! θ). iSpecialize ("HsB" $! θ).
+    iEval (rewrite eq_lift_mbang) in "HsA". iEval (rewrite eq_lift_mbang) in "HsB".
+    rewrite eq_lift_mbang. destruct m; simpl.
+    - iApply (S2_arr with "HsA HsB").
+    - iDestruct "HsA" as "#HsA". iDestruct "HsB" as "#HsB". iModIntro.
+      iApply (S2_arr with "HsA HsB").
+  Qed.
+
+  (* The simulator, for any two signature modules. *)
+  Lemma S2_eq (sA sB : val) :
+    (⊢ ⟪ Mod NoAdv SigPorts ⟫ sA sA) → (⊢ ⟪ Mod NoAdv SigPorts ⟫ sB sB) →
+    ⊢ ⟪ Mod AuthNet2 Net ⟫ (S2 sA sB) (S2 sA sB).
+  Proof. intros HsA HsB. iApply (S2_sem with "[] []"); [iApply HsA|iApply HsB]. Qed.
 
   Lemma S2_real_typed : ⊢ ⊨ᵥ S2 SIG_real SIG_real ≤ S2 SIG_real SIG_real : Mod AuthNet2 Net.
   Proof. apply eq_val_typed, S2_eq; apply SIG_real_eq. Qed.

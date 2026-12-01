@@ -2,7 +2,8 @@
 
    A scheme is given by its algorithms ([SIG_scheme]) and by typings that
    say they behave the same on equal inputs ([SIG_spec]): the logic only
-   needs them as functions that sample and compute alike on both sides.
+   needs them as functions that sample and compute alike on both sides,
+   and that a key compared with itself is equal to itself.
    Messages are group elements; verification keys, signing keys and
    signatures are first-order values, each with a predicate.
 
@@ -28,6 +29,8 @@
 From clutch.prob_eff_lang.probblaze Require Export notation valgroup.
 From clutch.prob_eff_lang.probblaze Require Import class_instances.
 From clutch.prob_eff_lang.probblaze Require Import logic adequacy sem_def sem_types sem_row sem_judgement.
+From iris.bi Require Import monpred.
+From clutch.prob_eff_lang.probblaze.eq Require Import eq_logic.
 From clutch.prob_eff_lang.probblaze.uc Require Import advantage.
 From clutch.prob_eff_lang.probblaze.uc_eff Require Import modules.
 From Stdlib Require Import Reals.
@@ -92,15 +95,17 @@ Section sig_types.
 
 End sig_types.
 
-(* That the algorithms behave alike on both sides, and that key equality
-   decides equality. *)
+(* That the algorithms behave alike on both sides, and that a key compared
+   with itself is equal, as a rule of the equivalence logic: comparing
+   keys need not be a pure reduction (it compares group elements). *)
 Class SIG_spec `{!probblazeRGS Σ} `{SIG_scheme} {vg : val_group} := {
   keygen_typed : ⊢ ⊨ᵥ sig_keygen ≤ sig_keygen : (𝟙 → VK × SK);
   sign_typed   : ⊢ ⊨ᵥ sig_sign ≤ sig_sign : (SK → 𝔾 → SG);
   verify_typed : ⊢ ⊨ᵥ sig_verify ≤ sig_verify : (VK → 𝔾 → SG → 𝔹);
   vk_eq_typed  : ⊢ ⊨ᵥ sig_vk_eq ≤ sig_vk_eq : (VK → VK → 𝔹);
-  vk_eq_pure a b : vk_ok a → vk_ok b →
-    ∃ n, PureExec True n (sig_vk_eq a b)%E #(bool_decide (a = b));
+  vk_eq_refl (a : val) E Kl Kr (X : eqThy Σ) (R : val → val → iPropD Σ) : vk_ok a →
+    EQ fill Kl #true ≈ fill Kr #true @ E <|X|> {{ R }} ⊢
+    EQ fill Kl (sig_vk_eq a a) ≈ fill Kr (sig_vk_eq a a) @ E <|X|> {{ R }};
 }.
 
 (* The advantage of an environment of the signature module, which is

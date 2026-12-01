@@ -41,18 +41,6 @@ Section auth_sig_proof.
     destruct d; rewrite /pick /sem_ty_gnd /=; iSplit; iPureIntro; naive_solver.
   Qed.
 
-  (* A key compared with itself. *)
-  Lemma eq_vk_eq_refl (a : val) Kl Kr X R :
-    vk_ok a →
-    EQ fill Kl #true ≈ fill Kr #true <|X|> {{ R }} ⊢
-      EQ fill Kl (sig_vk_eq a a) ≈ fill Kr (sig_vk_eq a a) <|X|> {{ R }}.
-  Proof.
-    intros Ha. destruct (vk_eq_pure a a Ha Ha) as [n Hn].
-    rewrite bool_decide_eq_true_2 // in Hn.
-    iIntros "H". iApply eq_pure_l; [apply pure_exec_ctx, Hn|done|].
-    iApply eq_pure_r; [apply pure_exec_ctx, Hn|done|]. done.
-  Qed.
-
   Definition NA : namespace := nroot .@ "authsig".
 
   (* The message Alice signed, on both sides, and [F_OAUTH]'s box: all
@@ -189,7 +177,7 @@ Section auth_sig_proof.
       eq_pures_l. eq_pures_r.
       (* Under Alice's key: the message she signed. *)
       eq_reshape_l (sig_vk_eq _ _). eq_reshape_r (sig_vk_eq _ _).
-      iApply eq_vk_eq_refl; first done. simpl. eq_pures_l. eq_pures_r.
+      iApply vk_eq_refl; first done. simpl. eq_pures_l. eq_pures_r.
       iApply (eq_na_open _ _ (NA .@ "msg")); first solve_ndisj. iFrame "Imsg".
       iIntros "[>[(Hsl & Hsr & Hbr)|(%g0 & Hsl & Hsr & Hbr)] Hclose]".
       + (* Nothing signed: rejected. *)
