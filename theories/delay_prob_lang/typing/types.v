@@ -36,15 +36,14 @@ Inductive UnboxedType : type → Prop :=
 (** Types which support direct equality test (which coincides with ctx equiv).
     This is an auxiliary notion. *)
 
-(* With the new changes to delay prob lang, we cant compare prod or sums*)
 Inductive EqType : type → Prop :=
   | EqTUnit : EqType TUnit
   | EqTNat : EqType TNat
   | EqTInt : EqType TInt
   | EqTBool : EqType TBool
-  (* | EqTProd τ τ' : EqType τ → EqType τ' → EqType (TProd τ τ') *)
-  (* | EqSum τ τ' : EqType τ → EqType τ' → EqType (TSum τ τ') *)
-  (* | EQRef τ : EqType (Tref τ) *)
+  | EqTProd τ τ' : EqType τ → EqType τ' → EqType (TProd τ τ')
+  | EqSum τ τ' : EqType τ → EqType τ' → EqType (TSum τ τ')
+  | EQRef τ : EqType (TRef τ)
 .
 
 (* Lemma unboxed_type_ref_or_eqtype τ : *)
