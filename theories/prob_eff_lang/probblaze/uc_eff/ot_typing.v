@@ -38,24 +38,23 @@ Section ot_typing.
   Lemma F_OT_R_eq : ⊢ ⟪ Mod OTAdv SPort ⟫ F_OT_R F_OT_R.
   Proof.
     rewrite /Mod /ModM. iEval (rewrite eq_lift_forall). iIntros (θ).
-    iModIntro. iApply eq_lift_arr. iIntros (cl cr) "Hchoose".
+    iModIntro. iApply eq_lift_arr. iIntros (advl advr) "Hadv".
+    rewrite /OTAdv. iEval (rewrite eq_lift_prod) in "Hadv".
+    iDestruct "Hadv" as (cl cr ol or) "(-> & -> & Hchoose & Hout)".
     rewrite /F_OT_R. eq_pures'.
-    iApply eq_value. iModIntro. rewrite /SPort. iApply eq_lift_arr. iIntros (ul ur) "Hu".
-    iEval (rewrite eq_lift_unit) in "Hu". iDestruct "Hu" as %[-> ->].
-    iAssert (⎡(¡ θ)%R ≤ᵣ (¡ θ)%R⎤)%I as "#Hρ"; first by iApply row_le_refl.
-    eq_pures'. rewrite /OTAdv.
-    eq_reshape_l (cl _). eq_reshape_r (cr _).
-    iApply (eq_call_frame_aff θ (¡ θ)%R 𝟙%T (𝔹 × (𝔾 -{ ¡ θ }-∘ 𝟙))%T emp%I with "Hρ Hchoose [] []");
-      try (intros; apply _); [by iEval (rewrite eq_lift_unit)|done|].
-    iIntros "!>" (pl pr) "Hp _". iEval (rewrite eq_lift_prod) in "Hp".
-    iDestruct "Hp" as (bl br ol or) "(-> & -> & Hb & Hout)".
-    iEval (rewrite eq_lift_bool) in "Hb". iDestruct "Hb" as %(b & -> & ->).
-    eq_pures'.
-    iApply eq_value. iModIntro. iApply eq_lift_arr. iIntros (ml mr) "Hm".
+    iApply eq_value. iModIntro. rewrite /SPort. iApply eq_lift_arr. iIntros (ml mr) "Hm".
     iEval (rewrite eq_lift_prod) in "Hm".
     iDestruct "Hm" as (m0l m0r m1l m1r) "(-> & -> & Hm0 & Hm1)".
     iEval (rewrite eq_lift_group) in "Hm0". iDestruct "Hm0" as (m0) "[-> ->]".
     iEval (rewrite eq_lift_group) in "Hm1". iDestruct "Hm1" as (m1) "[-> ->]".
+    iAssert (⎡(¡ θ)%R ≤ᵣ (¡ θ)%R⎤)%I as "#Hρ"; first by iApply row_le_refl.
+    eq_pures'.
+    eq_reshape_l (cl _). eq_reshape_r (cr _).
+    iApply (eq_call_frame_aff θ (¡ θ)%R 𝟙%T 𝔹%T (⟪ 𝔾 -{ ¡ θ }-∘ 𝟙 ⟫ ol or)%I
+              with "Hρ Hchoose [] Hout");
+      try (intros; apply _); first by iEval (rewrite eq_lift_unit).
+    iIntros "!>" (bl br) "Hb Hout".
+    iEval (rewrite eq_lift_bool) in "Hb". iDestruct "Hb" as %(b & -> & ->).
     destruct b; eq_pures';
       (iApply (eq_call_frame_aff θ (¡ θ)%R 𝔾%T 𝟙%T emp%I ol or _ _ [] [] with "Hρ Hout [] []");
          try (intros; apply _); [by iApply eq_group_val|done|]);
@@ -139,6 +138,13 @@ Section ot_typing.
   (* The ciphertexts. *)
   #[local] Notation CT := ((𝔾 × 𝔾) × (𝔾 × 𝔾))%T.
 
+  (* The sender's and the receiver's interface, and that of both parties. *)
+  #[local] Notation SNetI :=
+    (IProd CrsPort (IProd (λ θ, 𝟙 -{ ¡ θ }-∘ (𝔾 × 𝔾)) (λ θ, CT -{ ¡ θ }-∘ 𝟙))%T).
+  #[local] Notation RNetI :=
+    (IProd CrsPort (IProd (λ θ, (𝔾 × 𝔾) -{ ¡ θ }-∘ 𝟙) (λ θ, 𝟙 -{ ¡ θ }-∘ CT))%T).
+  #[local] Notation PNetI := (IProd CrsPort (IProd (OEpT (𝔾 × 𝔾)) (OEpT CT))).
+
   Lemma F_OT_H_eq : ⊢ ⟪ Mod OTHAdv OTPorts ⟫ F_OT_H F_OT_H.
   Proof.
     rewrite /Mod /ModM. iEval (rewrite eq_lift_forall). iIntros (θ).
@@ -155,17 +161,8 @@ Section ot_typing.
     iAssert (⎡(¡ θ)%R ≤ᵣ (¡ θ)%R⎤)%I as "#Hρ"; first by iApply row_le_refl.
     iApply eq_value. iModIntro. rewrite /OTPorts. iEval (rewrite eq_lift_prod).
     iExists _, _, _, _. do 2 (iSplit; first done). iSplitL "Hrs".
-    - (* the sender *)
-      rewrite /SPort. iApply eq_lift_arr. iIntros (ul ur) "Hu".
-      iEval (rewrite eq_lift_unit) in "Hu". iDestruct "Hu" as %[-> ->].
-      eq_pures'.
-      eq_reshape_l (rsl _). eq_reshape_r (rsr _).
-      iApply (eq_call_frame_aff θ (¡ θ)%R 𝟙%T (𝟙 -{ ¡ θ }-∘ 𝟙)%T emp%I with "Hρ Hrs [] []");
-        try (intros; apply _); [by iEval (rewrite eq_lift_unit)|done|].
-      iIntros "!>" (kl kr) "Hk _". eq_pures'.
-      eq_reshape_l (Load _). eq_reshape_r (Load _).
-      iApply (eq_na_load_bool with "Ich"). iIntros ([]); eq_pures'; last iApply eq_loop.
-      iApply eq_value. iModIntro. iApply eq_lift_arr. iIntros (ml mr) "Hm".
+    - (* the sender: records the messages, then runs [run_s] *)
+      rewrite /SPort. iApply eq_lift_arr. iIntros (ml mr) "Hm".
       iEval (rewrite eq_lift_prod) in "Hm".
       iDestruct "Hm" as (m0l m0r m1l m1r) "(-> & -> & Hm0 & Hm1)".
       iEval (rewrite eq_lift_group) in "Hm0". iDestruct "Hm0" as (m0) "[-> ->]".
@@ -174,9 +171,13 @@ Section ot_typing.
       assert (gpair (vgval m0, vgval m1)%V) as Hm by (by exists m0, m1).
       eq_reshape_l (Store _ _). eq_reshape_r (Store _ _).
       iApply (eq_na_store_box _ _ _ _ _ _ _ _ _ Hm with "Imm"). eq_pures'.
-      iApply (eq_call_frame_aff θ (¡ θ)%R 𝟙%T 𝟙%T emp%I kl kr _ _ [] [] with "Hρ Hk [] []");
+      eq_reshape_l (rsl _). eq_reshape_r (rsr _).
+      iApply (eq_call_frame_aff θ (¡ θ)%R 𝟙%T 𝟙%T emp%I with "Hρ Hrs [] []");
         try (intros; apply _); [by iEval (rewrite eq_lift_unit)|done|].
-      iIntros "!>" (??) "Hu _". by iApply eq_value.
+      iIntros "!>" (??) "_ _". eq_pures'.
+      eq_reshape_l (Load _). eq_reshape_r (Load _).
+      iApply (eq_na_load_bool with "Ich"). iIntros ([]); eq_pures'; last iApply eq_loop.
+      iApply eq_value. by iEval (rewrite eq_lift_unit).
     - (* the receiver *)
       rewrite /RPort. iApply eq_lift_arr. iIntros (bl br) "Hb".
       iEval (rewrite eq_lift_bool) in "Hb". iDestruct "Hb" as %(b & -> & ->).
@@ -209,18 +210,15 @@ Section ot_typing.
     iAssert (⎡(¡ θ)%R ≤ᵣ (¡ θ)%R⎤)%I as "#Hρ"; first by iApply row_le_refl.
     iApply eq_value. iModIntro. rewrite /OTHAdv. iEval (rewrite eq_lift_prod).
     iExists _, _, _, _. do 2 (iSplit; first done). iSplitL "Hs".
-    - iApply eq_lift_arr. iIntros (ul ur) "Hu".
+    - (* run_s: the sender on the messages [(1, 1)] *)
+      iApply eq_lift_arr. iIntros (ul ur) "Hu".
       iEval (rewrite eq_lift_unit) in "Hu". iDestruct "Hu" as %[-> ->]. eq_pures'.
-      rewrite /SPort. eq_reshape_l (sl _). eq_reshape_r (sr _).
-      iApply (eq_call_frame_aff θ (¡ θ)%R 𝟙%T ((𝔾 × 𝔾) -{ ¡ θ }-∘ 𝟙)%T emp%I with "Hρ Hs [] []");
-        try (intros; apply _); [by iEval (rewrite eq_lift_unit)|done|].
-      iIntros "!>" (kl kr) "Hk _". eq_pures'.
-      iApply eq_value. iModIntro. iApply eq_lift_arr. iIntros (ul ur) "Hu".
-      iEval (rewrite eq_lift_unit) in "Hu". iDestruct "Hu" as %[-> ->]. eq_pures'.
-      iApply (eq_call_frame_aff θ (¡ θ)%R (𝔾 × 𝔾)%T 𝟙%T emp%I kl kr _ _ [] [] with "Hρ Hk [] []");
+      rewrite /SPort.
+      iApply (eq_call_frame_aff θ (¡ θ)%R (𝔾 × 𝔾)%T 𝟙%T emp%I sl sr _ _ [] [] with "Hρ Hs [] []");
         try (intros; apply _); [by iApply eq_pair|done|].
       iIntros "!>" (??) "Hu _". by iApply eq_value.
-    - iApply eq_lift_arr. iIntros (ul ur) "Hu".
+    - (* run_r: the receiver on the choice [false] *)
+      iApply eq_lift_arr. iIntros (ul ur) "Hu".
       iEval (rewrite eq_lift_unit) in "Hu". iDestruct "Hu" as %[-> ->]. eq_pures'.
       rewrite /RPort. eq_reshape_l (rl _). eq_reshape_r (rr _).
       iApply (eq_call_frame_aff θ (¡ θ)%R 𝔹%T 𝔾%T emp%I with "Hρ Hr [] []");
@@ -282,9 +280,8 @@ Section ot_typing.
     iApply "H".
   Qed.
 
-  Lemma OT_S_eq :
-    ⊢ ⟪ Mod (IProd CrsPort (IProd (λ θ, 𝟙 -{ ¡ θ }-∘ (𝔾 × 𝔾)) (λ θ, CT -{ ¡ θ }-∘ 𝟙))) SPort ⟫
-        OT_S OT_S.
+  (* The sender. *)
+  Lemma OT_S_eq : ⊢ ⟪ Mod SNetI SPort ⟫ OT_S OT_S.
   Proof.
     rewrite /Mod /ModM. iEval (rewrite eq_lift_forall). iIntros (θ).
     iModIntro. iApply eq_lift_arr. iIntros (resl resr) "Hres".
@@ -294,8 +291,12 @@ Section ot_typing.
     iDestruct "Hn" as (rcl rcr sdl sdr) "(-> & -> & Hrecv & Hsend)".
     rewrite /OT_S /sample /enc is_unit. eq_pures'.
     iAssert (⎡(¡ θ)%R ≤ᵣ (¡ θ)%R⎤)%I as "#Hρ"; first by iApply row_le_refl.
-    iApply eq_value. iModIntro. rewrite /SPort. iApply eq_lift_arr. iIntros (ul ur) "Hu".
-    iEval (rewrite eq_lift_unit) in "Hu". iDestruct "Hu" as %[-> ->]. eq_pures'.
+    iApply eq_value. iModIntro. rewrite /SPort. iApply eq_lift_arr. iIntros (ml mr) "Hm".
+    iEval (rewrite eq_lift_prod) in "Hm".
+    iDestruct "Hm" as (m0l m0r m1l m1r) "(-> & -> & Hm0 & Hm1)".
+    iEval (rewrite eq_lift_group) in "Hm0". iDestruct "Hm0" as (m0) "[-> ->]".
+    iEval (rewrite eq_lift_group) in "Hm1". iDestruct "Hm1" as (m1) "[-> ->]".
+    eq_pures'.
     eq_reshape_l (crsl _). eq_reshape_r (crsr _).
     iApply (eq_get_crs with "Hcrs"); try (intros; apply _).
     iIntros (h1 h0 g1 g0). eq_pures'.
@@ -308,12 +309,6 @@ Section ot_typing.
     iEval (rewrite eq_lift_group) in "Hu". iDestruct "Hu" as (u) "[-> ->]".
     iEval (rewrite eq_lift_group) in "Hv". iDestruct "Hv" as (v) "[-> ->]".
     eq_pures'.
-    iApply eq_value. iModIntro. iApply eq_lift_arr. iIntros (ml mr) "Hm".
-    iEval (rewrite eq_lift_prod) in "Hm".
-    iDestruct "Hm" as (m0l m0r m1l m1r) "(-> & -> & Hm0 & Hm1)".
-    iEval (rewrite eq_lift_group) in "Hm0". iDestruct "Hm0" as (m0) "[-> ->]".
-    iEval (rewrite eq_lift_group) in "Hm1". iDestruct "Hm1" as (m1) "[-> ->]".
-    eq_pures'.
     case_bool_decide; eq_pures'.
     { iApply eq_value. by iEval (rewrite eq_lift_unit). }
     do 4 (eq_couple_rand_rand; iIntros (? ?); eq_pures').
@@ -322,9 +317,7 @@ Section ot_typing.
     iIntros "!>" (??) "Hu _". by iApply eq_value.
   Qed.
 
-  Lemma OT_R_eq :
-    ⊢ ⟪ Mod (IProd CrsPort (IProd (λ θ, (𝔾 × 𝔾) -{ ¡ θ }-∘ 𝟙) (λ θ, 𝟙 -{ ¡ θ }-∘ CT))) RPort ⟫
-        OT_R OT_R.
+  Lemma OT_R_eq : ⊢ ⟪ Mod RNetI RPort ⟫ OT_R OT_R.
   Proof.
     rewrite /Mod /ModM. iEval (rewrite eq_lift_forall). iIntros (θ).
     iModIntro. iApply eq_lift_arr. iIntros (resl resr) "Hres".
@@ -354,8 +347,7 @@ Section ot_typing.
       eq_pures'; iApply eq_value; iModIntro; by iApply eq_group_val).
   Qed.
 
-  Lemma PARTIES_OT_eq :
-    ⊢ ⟪ Mod (IProd CrsPort (IProd (OEpT (𝔾 × 𝔾)) (OEpT CT))) OTPorts ⟫ PARTIES_OT PARTIES_OT.
+  Lemma PARTIES_OT_eq : ⊢ ⟪ Mod PNetI OTPorts ⟫ PARTIES_OT PARTIES_OT.
   Proof.
     iPoseProof OT_S_eq as "HS". iPoseProof OT_R_eq as "HR".
     rewrite /Mod /ModM. iEval (rewrite eq_lift_forall) in "HS". iEval (rewrite eq_lift_forall) in "HR".
@@ -370,8 +362,7 @@ Section ot_typing.
     rewrite /PARTIES_OT. eq_pures'.
     iAssert (⎡(¡ ⟨⟩)%R ≤ᵣ (⟨⟩%R : sem_row Σ)⎤)%I as "#H0"; first by iApply row_le_mfbang_elim_nil.
     eq_reshape_l (OT_R _). eq_reshape_r (OT_R _).
-    iApply (eq_call_frame ⟨⟩%R ⟨⟩%R
-              (CrsPort θ × (((𝔾 × 𝔾) -{ ¡ θ }-∘ 𝟙) × (𝟙 -{ ¡ θ }-∘ CT)))%T (RPort θ)
+    iApply (eq_call_frame ⟨⟩%R ⟨⟩%R (RNetI θ) (RPort θ)
               (⟪ 𝟙 -{ ¡ θ }-∘ (𝔾 × 𝔾) ⟫ b1 b2 ∗ ⟪ CT -{ ¡ θ }-∘ 𝟙 ⟫ c1 c2)%I
               with "H0 HR [Hsrs Hrsr] [$Hrrs $Hssr]"); try (intros; apply _).
     { iEval (rewrite eq_lift_prod). iExists _, _, _, _. do 2 (iSplit; first done).
@@ -379,9 +370,8 @@ Section ot_typing.
       iEval (rewrite eq_lift_prod). iExists _, _, _, _. do 2 (iSplit; first done). iFrame. }
     iIntros "!>" (rpl rpr) "Hrp [Hrrs Hssr]". eq_pures'.
     eq_reshape_l (OT_S _). eq_reshape_r (OT_S _).
-    iApply (eq_call_frame ⟨⟩%R ⟨⟩%R
-              (CrsPort θ × ((𝟙 -{ ¡ θ }-∘ (𝔾 × 𝔾)) × (CT -{ ¡ θ }-∘ 𝟙)))%T (SPort θ)
-              (⟪ RPort θ ⟫ rpl rpr)%I with "H0 HS [Hrrs Hssr] Hrp"); try (intros; apply _).
+    iApply (eq_call_frame ⟨⟩%R ⟨⟩%R (SNetI θ) (SPort θ) (⟪ RPort θ ⟫ rpl rpr)%I
+              with "H0 HS [Hrrs Hssr] Hrp"); try (intros; apply _).
     { iEval (rewrite eq_lift_prod). iExists _, _, _, _. do 2 (iSplit; first done).
       iSplitR; first done.
       iEval (rewrite eq_lift_prod). iExists _, _, _, _. do 2 (iSplit; first done). iFrame. }
@@ -391,9 +381,10 @@ Section ot_typing.
   Qed.
 
   (* The simulator: the real parties on dummy inputs, in decryption mode. *)
-  Lemma HYB1_OT_H_real_typed : ⊢ ⊨ᵥ HYB1_OT_H DDH_real ≤ HYB1_OT_H DDH_real : Mod OTHNet OTPorts.
+  Lemma CRS_AUTH_real_typed :
+    ⊢ ⊨ᵥ (F_CRS_DH DDH_real ⊗ (F_OAUTH ⊗ F_OAUTH))%md ≤ (F_CRS_DH DDH_real ⊗ (F_OAUTH ⊗ F_OAUTH))%md
+      : Mod OTHNet PNetI.
   Proof.
-    iApply comp_op_typed; first by iApply eq_val_typed; iApply PARTIES_OT_eq.
     iApply tens_op_typed; first by iApply eq_val_typed; iApply F_CRS_real_eq.
     iApply tens_op_typed.
     - iApply (F_OAUTH_typed_gen (𝔾 × 𝔾) _ (eq_ground_prod _ _ _ _ eq_ground_group eq_ground_group)).
@@ -403,12 +394,36 @@ Section ot_typing.
                    (eq_ground_prod _ _ _ _ eq_ground_group eq_ground_group))).
   Qed.
 
+  Lemma HYB1_OT_H_real_typed : ⊢ ⊨ᵥ HYB1_OT_H DDH_real ≤ HYB1_OT_H DDH_real : Mod OTHNet OTPorts.
+  Proof.
+    iApply comp_op_typed; [by iApply eq_val_typed; iApply PARTIES_OT_eq|iApply CRS_AUTH_real_typed].
+  Qed.
+
   Lemma S_OT_H_typed : ⊢ ⊨ᵥ S_OT_H ≤ S_OT_H : Mod OTHNet OTHAdv.
   Proof. iApply comp_op_typed; [iApply DUMMY_OT_typed|iApply HYB1_OT_H_real_typed]. Qed.
 
   (* ---------------------------------------------------------------- *)
   (* The simulator with the receiver corrupted, which runs [OT_S].      *)
   (* ---------------------------------------------------------------- *)
+
+  (* What [S_OT_R] gives the real sender: the reference string, the kept
+     receiver's message, and the adversary's [send]. *)
+  Lemma S_OT_R_res θ (a b c d u v : vgG) (sl sr : val) :
+    ⊢ ⟪ CT -{ θ }-> 𝟙 ⟫ sl sr -∗
+      ⟪ SNetI θ ⟫
+        ((λ: <>, (vgval a, vgval b, vgval c, vgval d)%V)%V, ((λ: <>, (vgval u, vgval v))%V, sl))%V
+        ((λ: <>, (vgval a, vgval b, vgval c, vgval d)%V)%V, ((λ: <>, (vgval u, vgval v))%V, sr))%V.
+  Proof.
+    iIntros "#Hsend". rewrite /IProd. iEval (rewrite eq_lift_prod).
+    iExists _, _, _, _. do 2 (iSplit; first done). iSplitR.
+    { rewrite /CrsPort. iModIntro. iApply eq_lift_arr. iIntros (??) "Hw".
+      iEval (rewrite eq_lift_unit) in "Hw". iDestruct "Hw" as %[-> ->]. eq_pures'.
+      iApply eq_value. iModIntro. iApply eq_crs. }
+    iEval (rewrite eq_lift_prod). iExists _, _, _, _. do 2 (iSplit; first done). iSplitR.
+    - iApply eq_lift_arr. iIntros (??) "Hw". iEval (rewrite eq_lift_unit) in "Hw".
+      iDestruct "Hw" as %[-> ->]. eq_pures'. iApply eq_value. iModIntro. by iApply eq_pair.
+    - by iApply eq_arr_aff.
+  Qed.
 
   Lemma S_OT_R_eq : ⊢ ⟪ Mod (IProd Pub RNet) OTAdv ⟫ S_OT_R S_OT_R.
   Proof.
@@ -428,49 +443,50 @@ Section ot_typing.
     eq_reshape_l (pl _). eq_reshape_r (pr _).
     iApply (eq_call MS ⟨⟩%R Crs 𝟙%T with "Hpub"); try (intros; apply _); first iApply eq_crs.
     iIntros "!>" (wl wr) "_". simpl. eq_pures'.
-    iApply eq_value. iModIntro. rewrite /OTAdv. iApply eq_lift_arr. iIntros (ul ur) "Hu".
-    iEval (rewrite eq_lift_unit) in "Hu". iDestruct "Hu" as %[-> ->].
+    (* The receiver's message, kept in [uv] on both sides. *)
+    eq_alloc_l uv as "Huv". eq_alloc_r uv' as "Huv'". eq_pures'.
+    iApply (eq_na_alloc (box_rel_gen (λ w, ∃ u v : vgG, w = (vgval u, vgval v)%V)%type uv uv')
+              (nroot .@ "uv")).
+    iSplitL "Huv Huv'"; first (iNext; iLeft; iFrame). iIntros "#Hinv".
     iAssert (⎡(¡ θ)%R ≤ᵣ (¡ θ)%R⎤)%I as "#Hρ"; first by iApply row_le_refl.
-    iAssert (⎡(¡ ⟨⟩)%R ≤ᵣ (¡ θ)%R⎤)%I as "#H0".
-    { iApply (row_le_trans _ ⟨⟩%R); [iApply row_le_mfbang_elim_nil|iApply row_le_nil]. }
-    eq_pures'.
-    (* The receiver's message. *)
-    eq_reshape_l (rl _). eq_reshape_r (rr _).
-    iApply (eq_call_frame θ (¡ θ)%R 𝟙%T (𝔾 × 𝔾)%T emp%I with "Hρ Hrecv [] []");
-      try (intros; apply _); [by iEval (rewrite eq_lift_unit)|done|].
-    iIntros "!>" (uvl uvr) "Huv _". iEval (rewrite eq_lift_prod) in "Huv".
-    iDestruct "Huv" as (ul ur vl vr) "(-> & -> & Hu & Hv)".
-    iEval (rewrite eq_lift_group) in "Hu". iDestruct "Hu" as (u) "[-> ->]".
-    iEval (rewrite eq_lift_group) in "Hv". iDestruct "Hv" as (v) "[-> ->]".
-    eq_pures'.
-    (* The real sender, on that message. *)
-    eq_reshape_l (OT_S _). eq_reshape_r (OT_S _).
-    iApply (eq_call_frame ⟨⟩%R (¡ θ)%R
-              (CrsPort θ × ((𝟙 -{ ¡ θ }-∘ (𝔾 × 𝔾)) × (((𝔾 × 𝔾) × (𝔾 × 𝔾)) -{ ¡ θ }-∘ 𝟙)))%T (SPort θ)
-              emp%I with "H0 HS [] []"); try (intros; apply _); [|done|].
-    { iEval (rewrite eq_lift_prod). iExists _, _, _, _. do 2 (iSplit; first done).
-      iSplitR.
-      { rewrite /CrsPort. iModIntro. iApply eq_lift_arr. iIntros (??) "Hw".
-        iEval (rewrite eq_lift_unit) in "Hw". iDestruct "Hw" as %[-> ->]. eq_pures'.
-        iApply eq_value. iModIntro. iApply eq_crs. }
-      iEval (rewrite eq_lift_prod). iExists _, _, _, _. do 2 (iSplit; first done). iSplitR.
-      - iApply eq_lift_arr. iIntros (??) "Hw". iEval (rewrite eq_lift_unit) in "Hw".
-        iDestruct "Hw" as %[-> ->]. eq_pures'. iApply eq_value. iModIntro. by iApply eq_pair.
-      - by iApply eq_arr_aff. }
-    iIntros "!>" (spl spr) "Hsp _". rewrite /SPort. eq_pures'.
-    eq_reshape_l (spl _). eq_reshape_r (spr _).
-    iApply (eq_call_frame_aff θ (¡ θ)%R 𝟙%T ((𝔾 × 𝔾) -{ ¡ θ }-∘ 𝟙)%T emp%I with "Hρ Hsp [] []");
-      try (intros; apply _); [by iEval (rewrite eq_lift_unit)|done|].
-    iIntros "!>" (kl kr) "Hk _". eq_pures'.
-    (* The extracted choice, and the second phase on the chosen message. *)
-    iApply eq_value. iModIntro. iEval (rewrite eq_lift_prod).
-    iExists _, _, _, _. do 2 (iSplit; first done). iSplitR; first iApply eq_bool.
-    iApply eq_lift_arr. iIntros (ml mr) "Hm".
-    iEval (rewrite eq_lift_group) in "Hm". iDestruct "Hm" as (m) "[-> ->]".
-    case_bool_decide; eq_pures';
-      (iApply (eq_call_frame_aff θ (¡ θ)%R (𝔾 × 𝔾)%T 𝟙%T emp%I kl kr _ _ [] [] with "Hρ Hk [] []");
-         try (intros; apply _); [by iApply eq_pair|done|]);
-      iIntros "!>" (??) "Hu _"; by iApply eq_value.
+    iAssert (⎡(¡ ⟨⟩)%R ≤ᵣ (¡ θ)%R⎤)%I as "#H0"; first by iApply row_le_nil_flip.
+    iApply eq_value. iModIntro. rewrite /OTAdv. iEval (rewrite eq_lift_prod).
+    iExists _, _, _, _. do 2 (iSplit; first done). iSplitR.
+    - (* choose: read the receiver's message, keep it, extract the choice *)
+      iApply eq_lift_arr. iIntros (ul ur) "Hu".
+      iEval (rewrite eq_lift_unit) in "Hu". iDestruct "Hu" as %[-> ->].
+      eq_pures'.
+      eq_reshape_l (rl _). eq_reshape_r (rr _).
+      iApply (eq_call_frame θ (¡ θ)%R 𝟙%T (𝔾 × 𝔾)%T emp%I with "Hρ Hrecv [] []");
+        try (intros; apply _); [by iEval (rewrite eq_lift_unit)|done|].
+      iIntros "!>" (uvl uvr) "Huv _". iEval (rewrite eq_lift_prod) in "Huv".
+      iDestruct "Huv" as (ul ur vl vr) "(-> & -> & Hu & Hv)".
+      iEval (rewrite eq_lift_group) in "Hu". iDestruct "Hu" as (u) "[-> ->]".
+      iEval (rewrite eq_lift_group) in "Hv". iDestruct "Hv" as (v) "[-> ->]".
+      eq_pures'.
+      eq_reshape_l (Store _ _). eq_reshape_r (Store _ _).
+      iApply (eq_na_store_box with "Hinv"); first by eexists _, _.
+      eq_pures'. iApply eq_value. iModIntro. iApply eq_bool.
+    - (* output: the real sender on the kept message *)
+      iApply eq_lift_arr. iIntros (ml mr) "Hm".
+      iEval (rewrite eq_lift_group) in "Hm". iDestruct "Hm" as (m) "[-> ->]".
+      eq_pures'.
+      eq_reshape_l (Load _). eq_reshape_r (Load _).
+      iApply (eq_na_load_box with "Hinv").
+      iIntros (w) "%Hw". destruct Hw as [->|(? & (u & v & ->) & ->)].
+      { eq_pures'. iApply eq_loop. }
+      eq_pures'.
+      (* The real sender, on the chosen message in the chosen slot and a
+         dummy in the other. *)
+      case_bool_decide; eq_pures';
+        eq_reshape_l (OT_S _); eq_reshape_r (OT_S _);
+        (iApply (eq_call_frame ⟨⟩%R (¡ θ)%R (SNetI θ) (SPort θ) emp%I with "H0 HS [] []");
+           try (intros; apply _); [by iApply S_OT_R_res|done|]);
+        iIntros "!>" (spl spr) "Hsp _"; rewrite /SPort; eq_pures';
+        (iApply (eq_call_frame_aff θ (¡ θ)%R (𝔾 × 𝔾)%T 𝟙%T emp%I spl spr _ _ [] []
+                   with "Hρ Hsp [] []");
+           try (intros; apply _); [by iApply eq_pair|done|]);
+        iIntros "!>" (??) "Hu _"; by iApply eq_value.
   Qed.
 
   Lemma S_OT_R_typed : ⊢ ⊨ᵥ S_OT_R ≤ S_OT_R : Mod (IProd Pub RNet) OTAdv.

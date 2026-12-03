@@ -19,9 +19,8 @@
 
      module TO_R (Ot : OT.sender) (Net : sig val recv : unit -> bool end) = struct
        let transfer c =
-         let snd = Ot.start () in             (* waits until Alice has chosen *)
          let r = flip () in
-         snd (gbit r, gbit (r ⊕ c));
+         Ot.send (gbit r, gbit (r ⊕ c));
          Net.recv () ⊕ r
      end
 
@@ -82,9 +81,8 @@ Section ot_rev.
       let, ("sport", "recv") := "res" in
 
       λ: "c",
-        let: "snd" := "sport" #()%V in
         let: "r" := flip #()%V in
-        "snd" (gbit "r", gbit (bxor "r" "c"));;
+        "sport" (gbit "r", gbit (bxor "r" "c"));;
         let: "m" := "recv" #()%V in
         bxor "m" "r".
 

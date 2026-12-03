@@ -4,9 +4,18 @@
    absent and the adversary plays it.  In the real world the sender talks
    to the adversary directly: a channel with a corrupted end adds nothing
    to what the adversary can do.  In the ideal world the functionality
-   asks the adversary for the receiver's choice and hands it the chosen
-   message; the simulator runs the real sender on the chosen message and
-   a dummy.
+   asks the adversary for the receiver's choice ([choose]) when the sender
+   acts, and hands it the chosen message ([output]): the corrupted
+   receiver's input comes in as the result of a call, its output goes out
+   as the argument of another.  The simulator extracts the choice from the
+   receiver's message when asked for it, keeps the message, and on
+   [output] runs the real sender on it, with the chosen message in the
+   chosen slot and a dummy in the other.
+
+   The functionality pulls the choice instead of the simulator pushing it
+   (as in the pen-and-paper proof): the real sender pulls the receiver's
+   message too ([recv] returns when the adversary decides), so the
+   simulator is asked at the moment the adversary produces that message.
 
    The components, their interfaces, the real and ideal modules, and the
    security statement [ot_r_secure], which is proved in
@@ -31,25 +40,26 @@ Section ot_corrupted_receiver.
   (* The ideal oblivious transfer, receiver corrupted.                  *)
   (* ---------------------------------------------------------------- *)
 
-  (* It takes the adversary's operation [choose], which returns the
-     receiver's choice and the operation that hands the receiver its
-     message, and returns the sender's port: the first phase fixes the
-     choice, the second takes the messages. *)
+  (* It takes the adversary's operations [choose], which returns the
+     receiver's choice, and [output], which hands the receiver its message,
+     and returns the sender's port, which takes the messages, asks for
+     the choice and hands the chosen message to the receiver. *)
   Definition F_OT_R : val :=
-    λ: "choose",
-      λ: <>,
-        let, ("b", "output") := "choose" #()%V in
-        λ: "mm",
-          let, ("m0", "m1") := "mm" in
-          "output" (if: "b" then "m1" else "m0").
+    λ: "adv",
+      let, ("choose", "output") := "adv" in
+      λ: "mm",
+        let, ("m0", "m1") := "mm" in
+        let: "b" := "choose" #()%V in
+        "output" (if: "b" then "m1" else "m0").
 
   (* ---------------------------------------------------------------- *)
   (* The simulator.                                                     *)
   (* ---------------------------------------------------------------- *)
 
-  (* It publishes a reference string with a trapdoor [(t1, t0)], reads the
-     receiver's message [(u, v)] and extracts the choice with [t0], and
-     runs the real sender on that message, with the chosen message in the
+  (* It publishes a reference string with a trapdoor [(t1, t0)].  Asked
+     for the choice, it reads the receiver's message [(u, v)], keeps it,
+     and extracts the choice with [t0]; given the chosen message, it runs
+     the real sender on the kept message, with the chosen message in the
      chosen slot and a dummy in the other. *)
   Definition S_OT_R : val :=
     λ: "adv",
@@ -64,11 +74,25 @@ Section ot_corrupted_receiver.
       let: "crs" := ("h1", "h0", "g1", g) in
       "publish" "crs";;
 
-      λ: <>,
-        let, ("u", "v") := "recv" #()%V in
-        let: "b" := ~ (veq "v" ("u"^"t0")) in
-        let: "k" := OT_S ((λ: <>, "crs"), ((λ: <>, ("u", "v")), "send")) #()%V in
-        ("b", λ: "m", "k" (if: "b" then (g ^ #(Z.of_nat 1), "m") else ("m", g ^ #(Z.of_nat 1)))).
+      (* state: the receiver's message *)
+      let: "uv" := ref NONE in
+
+      (* choose *)
+      (λ: <>,
+         let, ("u", "v") := "recv" #()%V in
+         "uv" <- SOME ("u", "v");;
+         ~ (veq "v" ("u"^"t0")),
+
+      (* output *)
+       λ: "m",
+         match: !"uv" with
+           NONE => loop #()%V
+         | SOME "p" =>
+             let, ("u", "v") := "p" in
+             let: "b" := ~ (veq "v" ("u"^"t0")) in
+             OT_S ((λ: <>, "crs"), ((λ: <>, ("u", "v")), "send"))
+               (if: "b" then (g ^ #(Z.of_nat 1), "m") else ("m", g ^ #(Z.of_nat 1)))
+         end).
 
   (* The real and the ideal module. *)
   Definition REAL_OT_R : val := (OT_S ⊳ (F_CRS ⊗ id_mod))%md.
@@ -87,10 +111,10 @@ Section ot_corrupted_receiver_types.
   Definition RNet (θ : sem_row Σ) : sem_ty Σ :=
     ((𝟙 -{ θ }-> 𝔾 × 𝔾) × (((𝔾 × 𝔾) × (𝔾 × 𝔾)) -{ θ }-> 𝟙))%T.
   (* The adversarial interface of the ideal oblivious transfer: the
-     receiver's choice, and the operation that delivers the chosen
-     message.  One-shot: only the functionality calls it. *)
+     receiver's choice, and the delivery of the chosen message.  One-shot:
+     only the functionality calls them, once each. *)
   Definition OTAdv (θ : sem_row Σ) : sem_ty Σ :=
-    (𝟙 -{ ¡ θ }-∘ (𝔹 × (𝔾 -{ ¡ θ }-∘ 𝟙)))%T.
+    ((𝟙 -{ ¡ θ }-∘ 𝔹) × (𝔾 -{ ¡ θ }-∘ 𝟙))%T.
 
   (* The typings of the components:
        F_CRS  : Mod Pub CrsPort           OT_S   : Mod (IProd CrsPort RNet) SPort

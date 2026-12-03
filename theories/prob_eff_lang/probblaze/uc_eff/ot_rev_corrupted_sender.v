@@ -44,10 +44,11 @@ Section ot_rev_corrupted_sender.
      the OT. *)
   Definition S_TO_S : val :=
     λ: "adv",
-      let, ("choose", "recv") := "adv" in
+      let, ("ot", "recv") := "adv" in
+      let, ("choose", "output") := "ot" in
       λ: <>,
-        let, ("s", "output") := "choose" #()%V in
-        let: "x0" := HYB_TO_S ((λ: <>, ("s", "output")), "recv") #false in
+        let: "s" := "choose" #()%V in
+        let: "x0" := HYB_TO_S (((λ: <>, "s"), "output"), "recv") #false in
         ("x0", bxor "x0" "s").
 
   Definition IDEAL_TO_S : val := (F_TO_S ⊳ S_TO_S)%md.

@@ -7,7 +7,8 @@
    perform an effect [w], and runs each party's port under a handler that
    pauses the party at [w], returning its continuation.  It then runs:
 
-     Bob's port        until he waits in the OT for Alice's choice;
+     Bob's port        until he waits in the OT for Alice's choice (he samples
+                       his mask first);
      Alice's port      until she waits in the OT for Bob's messages;
      Bob, resumed      until he waits on the channel for Alice's message;
      Alice, resumed    until she has sent it and returns;
@@ -51,15 +52,15 @@ Section ot_rev_schedule.
   (* The environment, for Alice's bits [(x0, x1)] and Bob's choice [c],
      given the world [W]: [true] when Bob's output is [x_c].  Every
      adversarial operation that a party waits in performs [w], whose
-     signature is [𝟙 ⇒ 𝟙]; [run_s] pauses and then returns the sender's
-     second-phase operation, which does not pause.  A party runs under a
-     shallow handler for [w] that pauses it: the handler returns the
-     party's result, or its continuation, which the environment resumes
-     later under a new handler. *)
+     signature is [𝟙 ⇒ 𝟙]: both of the OT's [(run_s, run_r)], and the
+     channel's [deliver].  A party runs under a shallow handler for [w]
+     that pauses it: the handler returns the party's result, or its
+     continuation, which the environment resumes later under a new
+     handler. *)
   Definition SCHED_ENV (x0 x1 c : bool) : val :=
     λ: "W",
       effect "w"
-      let: "adv" := ((λ: <>, (do: "w" #()%V);; (λ: <>, #()%V), λ: <>, do: "w" #()%V),
+      let: "adv" := ((λ: <>, do: "w" #()%V, λ: <>, do: "w" #()%V),
                      (λ: <>, #()%V, λ: <>, do: "w" #()%V)) in
       let, ("alice", "bob") := "W" "adv" in
       let: "sB" :=
@@ -160,17 +161,18 @@ Section ot_rev_schedule_proof.
       /bxor /ungbit /gbit /ot_rev.flip is_unit.
     brel_pures_r. brel_alloc_r ch as "Hch". brel_pures_r. brel_alloc_r mm as "Hmm". brel_pures_r.
     brel_alloc_r box as "Hbox". brel_pures_r.
-    (* Bob, until he waits in the OT for Alice's choice. *)
-    brel_handle_r kB "HkB". brel_pures_r.
-    destruct x0, x1, c;
-      ((* Alice, until she waits in the OT for Bob's messages. *)
-       brel_pures_r; brel_store_r; brel_pures_r; brel_handle_r kA "HkA"; brel_pures_r;
-       (* Bob, resumed: Alice has chosen; his mask, his OT messages, and his
-          wait on the channel. *)
+    (* Bob's mask, sampled before he calls the OT. *)
+    brel_sample_r. iIntros (k Hk).
+    assert (k = 0%nat ∨ k = 1%nat)%type as [-> | ->] by (simpl in Hk; lia);
+      destruct x0, x1, c;
+      ((* Bob, until he waits in the OT for Alice's choice; the OT has
+          recorded his messages. *)
+       brel_pures_r; brel_store_r; brel_pures_r; brel_handle_r kB "HkB"; brel_pures_r;
+       (* Alice, until she waits in the OT for Bob's messages. *)
+       brel_store_r; brel_pures_r; brel_handle_r kA "HkA"; brel_pures_r;
+       (* Bob, resumed: Alice has chosen, and he waits on the channel. *)
        brel_cont_r; brel_pures_r; brel_load_r; brel_pures_r;
-       brel_sample_r; iIntros (k Hk);
-       assert (k = 0%nat ∨ k = 1%nat)%type as [-> | ->] by (simpl in Hk; lia);
-       brel_pures_r; brel_store_r; brel_pures_r; brel_handle_r kB2 "HkB2"; brel_pures_r;
+       brel_handle_r kB2 "HkB2"; brel_pures_r;
        (* Alice, resumed: her OT output, and her message. *)
        brel_cont_r; brel_pures_r; brel_load_r; brel_pures_r;
        brel_eq_r; rewrite ?bd_gg ?bd_1g; brel_pures_r; brel_store_r; brel_pures_r;
@@ -215,9 +217,9 @@ Section ot_rev_schedule_typing.
   (* The adversarial operations: the ones a party waits in perform [w]. *)
   Lemma adv_typed (l1 l2 : label) Γ :
     ⊢ sem_typed Γ
-        ((λ: <>, (do: l1 #()%V);; (λ: <>, #()%V), λ: <>, do: l1 #()%V),
+        ((λ: <>, do: l1 #()%V, λ: <>, do: l1 #()%V),
          (λ: <>, #()%V, λ: <>, do: l1 #()%V))
-        ((λ: <>, (do: l2 #()%V);; (λ: <>, #()%V), λ: <>, do: l2 #()%V),
+        ((λ: <>, do: l2 #()%V, λ: <>, do: l2 #()%V),
          (λ: <>, #()%V, λ: <>, do: l2 #()%V))
         ⟨⟩ (TOHNet (θw l1 l2)) Γ.
   Proof.
@@ -237,16 +239,9 @@ Section ot_rev_schedule_typing.
       iApply do_w_typed.
     - (* run_s *)
       iApply (sem_typed_oval _ []). iApply sem_oval_typed_afun; first set_solver. simpl.
-      iApply sem_typed_seq.
-      + iApply sem_typed_sub; [iApply env_le_refl|iApply env_le_refl|iApply row_le_mfbang_intro
-                              |iApply ty_le_refl|].
-        iApply do_w_typed.
-      + iApply sem_typed_sub; [iApply env_le_refl|iApply env_le_refl|iApply row_le_nil
-                              |iApply ty_le_refl|].
-        iApply (sem_typed_oval _ []). iApply sem_oval_typed_afun; first set_solver. simpl.
-        iApply sem_typed_sub; [iApply env_le_refl|iApply env_le_refl|iApply row_le_nil
-                              |iApply ty_le_refl|].
-        iApply sem_typed_unit.
+      iApply sem_typed_sub; [iApply env_le_refl|iApply env_le_refl|iApply row_le_mfbang_intro
+                            |iApply ty_le_refl|].
+      iApply do_w_typed.
   Qed.
 
   (* The row of the environment's body: the label of [w] just

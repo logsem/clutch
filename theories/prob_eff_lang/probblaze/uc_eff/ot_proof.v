@@ -17,8 +17,9 @@
 
    The simulator is the real parties on dummy inputs in decryption mode,
    [HYB1_OT_H DDH_real] under [DUMMY_OT]; steps C and B are taken again
-   backwards on the ideal side, for the environment [DENV_OT_H A] that
-   puts the functionality and the dummy inputs in front. *)
+   backwards on the ideal side (C⁻¹, B⁻¹), for the environment
+   [DENV_OT_H A] that puts the functionality and the dummy inputs in
+   front. *)
 
 From iris.proofmode Require Import base proofmode classes.
 From iris.base_logic.lib Require Import na_invariants.
@@ -72,10 +73,11 @@ Section ot_h_eq.
      channels [brs_l] (the receiver's message) and [bsr_l] (the
      ciphertexts); right: the hybrid, with the same boxes [brs_r],
      [bsr_r], the tuple [tup] and the sender's messages [mm].  The
-     receiver owns [tup] until it writes it, the sender [mm]; a channel's
-     box is shared, its writer holding half of the right-hand points-to
-     until it writes.  The receiver's message is [u = g^P], [v = u^x], with
-     the tuple [(g^(P Q), g^Q, g^P)]. *)
+     receiver owns [tup] until it writes it; the sender writes [mm] when
+     it is called, and it is persistent from then on.  A channel's box is
+     shared, its writer holding half of the right-hand points-to until it
+     writes.  The receiver's message is [u = g^P], [v = u^x], with the
+     tuple [(g^(P Q), g^Q, g^P)]. *)
   Definition inv_Brs (X : Fn) (brs_l brs_r tup : loc) : iPropD Σ :=
     (brs_l ↦ₗ NONEV ∗ brs_r ↦ᵣ{DfracOwn (1/2)} NONEV) ∨
     (∃ (u v C B A : vgG) (P Q : Fn),
@@ -133,38 +135,32 @@ Section ot_h_eq.
     iExists _, _, _, _. do 2 (iSplit; first done).
     iAssert (⎡(¡ θ)%R ≤ᵣ (¡ θ)%R⎤)%I as "#Hρ"; first by iApply row_le_refl.
     iSplitL "HbsrS Hmm".
-    - (* The sender. *)
-      iApply eq_lift_arr. iIntros (wl' wr') "Hw".
-      iEval (rewrite eq_lift_unit) in "Hw". iDestruct "Hw" as %[-> ->].
-      eq_pures'.
+    - (* The sender: its messages, which the hybrid stores first. *)
+      iApply eq_lift_arr. iIntros (ml mr) "Hm".
+      iEval (rewrite eq_lift_prod) in "Hm".
+      iDestruct "Hm" as (m0l m0r m1l m1r) "(-> & -> & Hm0 & Hm1)".
+      iEval (rewrite eq_lift_group) in "Hm0". iDestruct "Hm0" as (m0) "[-> ->]".
+      iEval (rewrite eq_lift_group) in "Hm1". iDestruct "Hm1" as (m1) "[-> ->]".
+      eq_pures'. eq_store_r. iMod (eq_pt_r_persist with "Hmm") as "#Hmm". eq_pures'.
       (* Wait for the receiver's message. *)
       iLöb as "IH".
       eq_reshape_l (drsl _). eq_reshape_r (drsr _).
-      iApply (eq_call_frame θ (¡ θ)%R 𝟙%T 𝟙%T
-                (bsr_r ↦ᵣ{DfracOwn (1/2)} NONEV ∗ mm ↦ᵣ NONEV)%I
-                with "Hρ Hdeliver_rs [] [$HbsrS $Hmm]");
+      iApply (eq_call_frame θ (¡ θ)%R 𝟙%T 𝟙%T (bsr_r ↦ᵣ{DfracOwn (1/2)} NONEV)%I
+                with "Hρ Hdeliver_rs [] HbsrS");
         try (intros; apply _); first by iEval (rewrite eq_lift_unit).
-      iIntros "!>" (??) "Hu [HbsrS Hmm]". iEval (rewrite eq_lift_unit) in "Hu". iDestruct "Hu" as %[-> ->].
+      iIntros "!>" (??) "Hu HbsrS". iEval (rewrite eq_lift_unit) in "Hu". iDestruct "Hu" as %[-> ->].
       eq_pures'.
       iApply (eq_na_open _ _ (NB .@ "rs")); first done. iFrame "Irs". iIntros "[>H Hclose]".
       iDestruct "H" as "[[Hbrs_l Hbrs_r]|(%u & %v & %C & %B & %A & %P & %Q & #Hbrs_l & #Hbrs_r & #Htup & %Hf)]".
       { (* not yet *)
         eq_load_l. eq_load_r. iApply eq_na_close_rule. iFrame "Hclose".
         iSplitL "Hbrs_l Hbrs_r"; first (iNext; iLeft; iFrame).
-        eq_pures_lr. eq_pures'. iApply ("IH" with "HbsrS Hmm"). }
+        eq_pures_lr. eq_pures'. iApply ("IH" with "HbsrS"). }
       eq_load_l. eq_load_r. iApply eq_na_close_rule. iFrame "Hclose".
       iSplitR.
       { iNext. iRight. iExists u, v, C, B, A, P, Q. iFrame "Hbrs_l Hbrs_r Htup". by iPureIntro. }
       eq_pures'.
-      (* Second phase: the messages. *)
-      iApply eq_value. iModIntro. iApply eq_lift_arr. iIntros (ml mr) "Hm".
-      iEval (rewrite eq_lift_prod) in "Hm".
-      iDestruct "Hm" as (m0l m0r m1l m1r) "(-> & -> & Hm0 & Hm1)".
-      iEval (rewrite eq_lift_group) in "Hm0". iDestruct "Hm0" as (m0) "[-> ->]".
-      iEval (rewrite eq_lift_group) in "Hm1". iDestruct "Hm1" as (m1) "[-> ->]".
-      eq_pures'.
       destruct Hf as (-> & -> & -> & -> & ->).
-      eq_store_r. iMod (eq_pt_r_persist with "Hmm") as "#Hmm". eq_pures'.
       destruct (decide (gexp P = 1%g)) as [H1|H1].
       { (* [u = 1]: the sender stays silent *)
         rewrite !(bool_decide_eq_true_2 _ H1). eq_pures'.
@@ -272,11 +268,13 @@ Section ot_h_eq.
      the hybrid with the dummy inputs under the functionality.  On each
      side the hybrid has the channels' boxes [brs], [bsr], the tuple [tup]
      and the sender's messages [mm]; the functionality has [ch] and [mmF].
-     The receiver owns the tuples and [ch] until it writes them, the
-     sender the messages; a channel's box is shared, its writer holding
-     half of the right-hand points-to until it writes.  The receiver's
-     message is [(g^p, g^(p x))] and the tuple [(g^c, g^q, g^p)] with
-     [c ≠ p q], on both sides. *)
+     The receiver owns the tuples and [ch] until it writes them.  The
+     sender writes the messages [mm], [mmF] and the dummy ones [mm'] when
+     it is called, before any adversarial call, and they are persistent
+     from then on.  A channel's box is shared, its writer holding half of
+     the right-hand points-to until it writes.  The receiver's message is
+     [(g^p, g^(p x))] and the tuple [(g^c, g^q, g^p)] with [c ≠ p q], on
+     both sides. *)
   Definition inv_brs (brs brs' tup tup' ch : loc) : iPropD Σ :=
     (brs ↦ₗ NONEV ∗ brs' ↦ᵣ{DfracOwn (1/2)} NONEV) ∨
     (∃ (p q c : nat) (wv : val),
@@ -336,32 +334,9 @@ Section ot_h_eq.
     iExists _, _, _, _. do 2 (iSplit; first done).
     iAssert (⎡(¡ θ)%R ≤ᵣ (¡ θ)%R⎤)%I as "#Hρ"; first by iApply row_le_refl.
     iSplitL "HbsrS Hmm Hmm' HmmF".
-    - (* The sender: wait for the receiver's message. *)
-      iApply eq_lift_arr. iIntros (wl' wr') "Hw".
-      iEval (rewrite eq_lift_unit) in "Hw". iDestruct "Hw" as %[-> ->].
-      eq_pures'.
-      iLöb as "IH".
-      eq_reshape_l (drsl _). eq_reshape_r (drsr _).
-      iApply (eq_call_frame θ (¡ θ)%R 𝟙%T 𝟙%T
-                (bsr' ↦ᵣ{DfracOwn (1/2)} NONEV ∗ mm ↦ₗ NONEV ∗ mm' ↦ᵣ NONEV ∗ mmF ↦ᵣ NONEV)%I
-                with "Hρ Hdeliver_rs [] [$HbsrS $Hmm $Hmm' $HmmF]");
-        try (intros; apply _); first by iEval (rewrite eq_lift_unit).
-      iIntros "!>" (??) "Hu (HbsrS & Hmm & Hmm' & HmmF)".
-      iEval (rewrite eq_lift_unit) in "Hu". iDestruct "Hu" as %[-> ->].
-      eq_pures'.
-      iApply (eq_na_open _ _ (NE .@ "rs")); first done. iFrame "Irs". iIntros "[>H Hclose]".
-      iDestruct "H" as "[[Hbrs Hbrs'] | (%p & %q & %c & %wv & #Hbrs & #Hbrs' & #Htup & #Htup' & #Hch & %Hf)]".
-      { (* not yet *)
-        eq_load_l. eq_load_r. iApply eq_na_close_rule. iFrame "Hclose".
-        iSplitL "Hbrs Hbrs'"; first (iNext; iLeft; iFrame).
-        eq_pures_lr. try (try eq_pures_l). try (try eq_pures_r).
-        iApply ("IH" with "HbsrS Hmm Hmm' HmmF"). }
-      eq_load_l. eq_load_r. iApply eq_na_close_rule. iFrame "Hclose".
-      iSplitR; first (iNext; iRight; iExists p, q, c, wv; by iFrame "#").
-      eq_pures'. eq_load_r. eq_pures'.
-      destruct Hf as (Hp & Hq & Hc & Hcne).
-      (* Second phase: the messages [m_i = g^l_i] against the dummy ones. *)
-      iApply eq_value. iModIntro. iApply eq_lift_arr. iIntros (ml mr) "Hm".
+    - (* The sender: the messages [m_i = g^l_i] against the dummy ones, all
+         stored first. *)
+      iApply eq_lift_arr. iIntros (ml mr) "Hm".
       iEval (rewrite eq_lift_prod) in "Hm".
       iDestruct "Hm" as (m0l m0r m1l m1r) "(-> & -> & Hm0 & Hm1)".
       iEval (rewrite eq_lift_group) in "Hm0". iDestruct "Hm0" as (m0) "[-> ->]".
@@ -371,8 +346,29 @@ Section ot_h_eq.
       eq_pures'. eq_store_l. eq_store_r. eq_pures'. eq_store_r. eq_pures'.
       iMod (eq_pt_l_persist with "Hmm") as "#Hmm". iMod (eq_pt_r_persist with "HmmF") as "#HmmF".
       iMod (eq_pt_r_persist with "Hmm'") as "#Hmm'".
+      (* Wait for the receiver's message. *)
+      iLöb as "IH".
+      eq_reshape_l (drsl _). eq_reshape_r (drsr _).
+      iApply (eq_call_frame θ (¡ θ)%R 𝟙%T 𝟙%T (bsr' ↦ᵣ{DfracOwn (1/2)} NONEV)%I
+                with "Hρ Hdeliver_rs [] HbsrS");
+        try (intros; apply _); first by iEval (rewrite eq_lift_unit).
+      iIntros "!>" (??) "Hu HbsrS".
+      iEval (rewrite eq_lift_unit) in "Hu". iDestruct "Hu" as %[-> ->].
+      eq_pures'.
+      iApply (eq_na_open _ _ (NE .@ "rs")); first done. iFrame "Irs". iIntros "[>H Hclose]".
+      iDestruct "H" as "[[Hbrs Hbrs'] | (%p & %q & %c & %wv & #Hbrs & #Hbrs' & #Htup & #Htup' & #Hch & %Hf)]".
+      { (* not yet *)
+        eq_load_l. eq_load_r. iApply eq_na_close_rule. iFrame "Hclose".
+        iSplitL "Hbrs Hbrs'"; first (iNext; iLeft; iFrame).
+        eq_pures_lr. try (try eq_pures_l). try (try eq_pures_r).
+        iApply ("IH" with "HbsrS"). }
+      eq_load_l. eq_load_r. iApply eq_na_close_rule. iFrame "Hclose".
+      iSplitR; first (iNext; iRight; iExists p, q, c, wv; by iFrame "#").
+      destruct Hf as (Hp & Hq & Hc & Hcne).
+      (* When the dummy sender returns, the functionality finds [ch] set. *)
+      eq_pures'.
       case_bool_decide; eq_pures'.
-      { iApply eq_value. by iEval (rewrite eq_lift_unit). }
+      { eq_load_r. eq_pures'. iApply eq_value. by iEval (rewrite eq_lift_unit). }
       eq_load_l. eq_load_r. eq_pures'.
       (* The samples: [α_i ↦ α_i + δ_i], [β_i ↦ β_i - q δ_i]. *)
       assert (Bij (aff F1 (eshift c p q l1))) as Hb1 by apply (affF1_bij n_prime).
@@ -400,10 +396,11 @@ Section ot_h_eq.
       iApply eq_na_close_rule. iFrame "Hclose".
       iSplitR; first (iNext; iRight; iExists _, _, _, _, _; by iFrame "#").
       eq_pures'.
-      iApply (eq_call_frame θ (¡ θ)%R ((𝔾 × 𝔾) × (𝔾 × 𝔾))%T 𝟙%T emp%I lsrl lsrr _ _ [] []
-                with "Hρ Hleak_sr [] []");
+      eq_reshape_l (lsrl _). eq_reshape_r (lsrr _).
+      iApply (eq_call_frame θ (¡ θ)%R ((𝔾 × 𝔾) × (𝔾 × 𝔾))%T 𝟙%T emp%I with "Hρ Hleak_sr [] []");
         try (intros; apply _); [by iApply eq_ctxts|done|].
-      iIntros "!>" (??) "Hu _". by iApply eq_value.
+      iIntros "!>" (??) "Hu _". iEval (rewrite eq_lift_unit) in "Hu". iDestruct "Hu" as %[-> ->].
+      eq_pures'. eq_load_r. eq_pures'. iApply eq_value. by iEval (rewrite eq_lift_unit).
     - (* The receiver: its choice against [false]. *)
       iApply eq_lift_arr. iIntros (bl br) "Hb".
       iEval (rewrite eq_lift_bool) in "Hb". iDestruct "Hb" as %(b & -> & ->).

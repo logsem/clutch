@@ -74,43 +74,46 @@ Section ot_corrupted_receiver_eq.
     iApply (eq_call MS ⟨⟩%R Crs 𝟙%T with "Hpub"); try (intros; apply _); first iApply eq_crs.
     iIntros "!>" (wl wr) "_". simpl. eq_pures'.
 
-    (* The sender's port, first phase: the receiver's message [(u, v)],
-       from which the simulator extracts the choice. *)
-    iApply eq_value. iModIntro. rewrite /SPort. iApply eq_lift_arr. iIntros (wl' wr') "Hw".
-    iEval (rewrite eq_lift_unit) in "Hw". iDestruct "Hw" as %[-> ->].
-    iAssert (⎡(¡ θ)%R ≤ᵣ (¡ θ)%R⎤)%I as "#Hρ"; first by iApply row_le_refl.
-    eq_pures'.
-    eq_reshape_l (rl _). eq_reshape_r (rr _).
-    iApply (eq_call_frame θ (¡ θ)%R 𝟙%T (𝔾 × 𝔾)%T emp%I with "Hρ Hrecv [] []");
-      try (intros; apply _); [by iEval (rewrite eq_lift_unit)|done|].
-    iIntros "!>" (uvl uvr) "Huv _". iEval (rewrite eq_lift_prod) in "Huv".
-    iDestruct "Huv" as (ul ur vl vr) "(-> & -> & Hu & Hv)".
-    iEval (rewrite eq_lift_group) in "Hu". iDestruct "Hu" as (u) "[-> ->]".
-    iEval (rewrite eq_lift_group) in "Hv". iDestruct "Hv" as (v) "[-> ->]".
-    simpl. eq_pures'.
+    (* The simulator's reference [uv], on the right only.  It is not shared:
+       its points-to is held in the frame of the calls. *)
+    eq_alloc_r uv as "Huv". eq_pures'.
 
-    (* Second phase: the sender's messages. *)
-    iApply eq_value. iModIntro. iApply eq_lift_arr. iIntros (ml mr) "Hm".
+    (* The sender's port: the sender's messages, then the receiver's
+       message [(u, v)], which the simulator stores in [uv] and from which
+       it extracts the choice. *)
+    iApply eq_value. iModIntro. rewrite /SPort. iApply eq_lift_arr. iIntros (ml mr) "Hm".
     iEval (rewrite eq_lift_prod) in "Hm".
     iDestruct "Hm" as (m0l m0r m1l m1r) "(-> & -> & Hm0 & Hm1)".
     iEval (rewrite eq_lift_group) in "Hm0". iDestruct "Hm0" as (m0) "[-> ->]".
     iEval (rewrite eq_lift_group) in "Hm1". iDestruct "Hm1" as (m1) "[-> ->]".
+    iAssert (⎡(¡ θ)%R ≤ᵣ (¡ θ)%R⎤)%I as "#Hρ"; first by iApply row_le_refl.
     eq_pures'.
+    eq_reshape_l (rl _). eq_reshape_r (rr _).
+    iApply (eq_call_frame θ (¡ θ)%R 𝟙%T (𝔾 × 𝔾)%T (uv ↦ᵣ NONEV)%I with "Hρ Hrecv [] Huv");
+      try (intros; apply _); first by iEval (rewrite eq_lift_unit).
+    iIntros "!>" (uvl uvr) "Hmsg Huv". iEval (rewrite eq_lift_prod) in "Hmsg".
+    iDestruct "Hmsg" as (ul ur vl vr) "(-> & -> & Hu & Hv)".
+    iEval (rewrite eq_lift_group) in "Hu". iDestruct "Hu" as (u) "[-> ->]".
+    iEval (rewrite eq_lift_group) in "Hv". iDestruct "Hv" as (v) "[-> ->]".
+    simpl. eq_pures'. eq_store_r. eq_pures'.
     destruct (log_g_nat n_prime m0) as (km0 & Hkm0 & ->). destruct (log_g_nat n_prime m1) as (km1 & Hkm1 & ->).
     destruct (log_g_nat n_prime u) as (ku & Hku & ->). destruct (log_g_nat n_prime v) as (kv & Hkv & ->).
 
     destruct (decide (g ^+ ku = 1)%g) as [Hu|Hu].
-    { (* [u] is the unit: the sender stops. *)
+    { (* [u] is the unit: the sender stops.  The simulator reads the kept
+         message, extracts the choice again, and stops too. *)
       rewrite (bool_decide_eq_true_2 _ Hu). eq_pures'.
-      case_bool_decide; eq_pures'; rewrite (bool_decide_eq_true_2 _ Hu);
-        eq_pures'; iApply eq_value; by iEval (rewrite eq_lift_unit). }
+      case_bool_decide; eq_pures'; eq_load_r; eq_pures'; rewrite_bool_decides; eq_pures';
+        rewrite_bool_decides; eq_pures'; iApply eq_value; by iEval (rewrite eq_lift_unit). }
     rewrite (bool_decide_eq_false_2 _ Hu).
 
     destruct (decide (g ^+ kv = (g ^+ ku ^+ t0))%g) as [Hv|Hv].
     - (* The message opens slot [0]: the choice is [m0], and the ciphertext
-         of [m1] is that of the dummy. *)
+         of [m1] is that of the dummy.  The simulator reads the kept message
+         and extracts the choice again. *)
       rewrite (bool_decide_eq_true_2 _ Hv).
-      eq_pures'. rewrite (bool_decide_eq_false_2 _ Hu). eq_pures'.
+      eq_pures'. eq_load_r. eq_pures'.
+      rewrite_bool_decides. eq_pures'. rewrite_bool_decides. eq_pures'.
       couple_along (mask_s a1 t1 km1 ku kv); first by apply mask_s_lt.
       iIntros (s1 Hs1). eq_pures'.
       couple_along (mask_r a1 t1 km1 ku kv); first by apply mask_r_lt.
@@ -125,7 +128,8 @@ Section ot_corrupted_receiver_eq.
     - (* It does not: the choice is [m1], and the ciphertext of [m0] is that
          of the dummy. *)
       rewrite (bool_decide_eq_false_2 _ Hv).
-      eq_pures'. rewrite (bool_decide_eq_false_2 _ Hu). eq_pures'.
+      eq_pures'. eq_load_r. eq_pures'.
+      rewrite_bool_decides. eq_pures'. rewrite_bool_decides. eq_pures'.
       eq_couple_rand_rand. iIntros (s1 Hs1). eq_pures'.
       eq_couple_rand_rand. iIntros (r1 Hr1). eq_pures'.
       couple_along (mask_s 1 t0 km0 ku kv); first by apply mask_s_lt.

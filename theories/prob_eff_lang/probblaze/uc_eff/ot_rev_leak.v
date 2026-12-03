@@ -60,9 +60,8 @@ Section ot_rev_leak.
       let, ("sport", "recv") := "net" in
 
       λ: "c",
-        let: "snd" := "sport" #()%V in
         let: "r" := flip #()%V in
-        "snd" (gbit "r", gbit (bxor "r" "c"));;
+        "sport" (gbit "r", gbit (bxor "r" "c"));;
         let: "m" := "recv" #()%V in
         "tell" "c";;
         bxor "m" "r".
@@ -87,7 +86,7 @@ Section ot_rev_leak.
     λ: "W",
       let: "cell" := ref #false in
       (effect "w"
-        let: "adv" := (((λ: <>, (do: "w" #()%V);; (λ: <>, #()%V), λ: <>, do: "w" #()%V),
+        let: "adv" := (((λ: <>, do: "w" #()%V, λ: <>, do: "w" #()%V),
                         (λ: <>, #()%V, λ: <>, do: "w" #()%V)),
                        λ: "b", "cell" <- "b") in
         let, ("alice", "bob") := "W" "adv" in
@@ -166,17 +165,18 @@ Section ot_rev_leak_proof.
       /TO_R_LEAK /bxor /ungbit /gbit /ot_rev.flip is_unit.
     brel_pures_r. brel_alloc_r ch as "Hch". brel_pures_r. brel_alloc_r mm as "Hmm". brel_pures_r.
     brel_alloc_r box as "Hbox". brel_pures_r.
-    (* Bob, until he waits in the OT for Alice's choice. *)
-    brel_handle_r kB "HkB". brel_pures_r.
-    destruct x0, x1, c;
-      ((* Alice, until she waits in the OT for Bob's messages. *)
-       brel_pures_r; brel_store_r; brel_pures_r; brel_handle_r kA "HkA"; brel_pures_r;
-       (* Bob, resumed: his mask, his OT messages, and his wait on the
-          channel. *)
+    (* Bob's mask, sampled before he calls the OT. *)
+    brel_sample_r. iIntros (k Hk).
+    assert (k = 0%nat ∨ k = 1%nat)%type as [-> | ->] by (simpl in Hk; lia);
+      destruct x0, x1, c;
+      ((* Bob, until he waits in the OT for Alice's choice; the OT has
+          recorded his messages. *)
+       brel_pures_r; brel_store_r; brel_pures_r; brel_handle_r kB "HkB"; brel_pures_r;
+       (* Alice, until she waits in the OT for Bob's messages. *)
+       brel_store_r; brel_pures_r; brel_handle_r kA "HkA"; brel_pures_r;
+       (* Bob, resumed: Alice has chosen, and he waits on the channel. *)
        brel_cont_r; brel_pures_r; brel_load_r; brel_pures_r;
-       brel_sample_r; iIntros (k Hk);
-       assert (k = 0%nat ∨ k = 1%nat)%type as [-> | ->] by (simpl in Hk; lia);
-       brel_pures_r; brel_store_r; brel_pures_r; brel_handle_r kB2 "HkB2"; brel_pures_r;
+       brel_handle_r kB2 "HkB2"; brel_pures_r;
        (* Alice, resumed: her OT output, and her message. *)
        brel_cont_r; brel_pures_r; brel_load_r; brel_pures_r;
        brel_eq_r; rewrite ?bd_gg ?bd_1g; brel_pures_r; brel_store_r; brel_pures_r;

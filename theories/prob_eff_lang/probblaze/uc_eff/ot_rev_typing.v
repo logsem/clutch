@@ -48,19 +48,12 @@ Section ot_rev_typing.
     iApply eq_value. iModIntro. rewrite /TPort. iApply eq_lift_arr. iIntros (cl cr) "Hc".
     iEval (rewrite eq_lift_bool) in "Hc". iDestruct "Hc" as %(c & -> & ->).
     iAssert (⎡(¡ θ)%R ≤ᵣ (¡ θ)%R⎤)%I as "#Hρ"; first by iApply row_le_refl.
-    eq_pures'.
-    rewrite /SPort.
-    eq_reshape_l (spl _). eq_reshape_r (spr _).
-    iApply (eq_call_frame_aff θ (¡ θ)%R 𝟙%T ((𝔾 × 𝔾) -{ ¡ θ }-∘ 𝟙)%T
-              (⟪ 𝟙 -{ ¡ θ }-∘ 𝔹 ⟫ rl rr)%I with "Hρ Hsport [] Hrecv");
-      try (intros; apply _); first by iEval (rewrite eq_lift_unit).
-    iIntros "!>" (sndl sndr) "Hsnd Hrecv". eq_pures'.
-    eq_couple_rand_rand. iIntros (k Hk).
+    eq_pures'. eq_couple_rand_rand. iIntros (k Hk).
     assert (k = 0%nat ∨ k = 1%nat)%type as [-> | ->] by (simpl in Hk; lia); destruct c;
       (eq_pures';
-       eq_reshape_l (sndl _); eq_reshape_r (sndr _);
+       eq_reshape_l (spl _); eq_reshape_r (spr _);
        (iApply (eq_call_frame_aff θ (¡ θ)%R (𝔾 × 𝔾)%T 𝟙%T (⟪ 𝟙 -{ ¡ θ }-∘ 𝔹 ⟫ rl rr)%I
-                  with "Hρ Hsnd [] Hrecv");
+                  with "Hρ Hsport [] Hrecv");
           try (intros; apply _); first by iApply eq_pair);
        iIntros "!>" (??) "Hu Hrecv"; iEval (rewrite eq_lift_unit) in "Hu"; iDestruct "Hu" as %[-> ->];
        eq_pures'; eq_reshape_l (rl _); eq_reshape_r (rr _);
@@ -154,20 +147,22 @@ Section ot_rev_typing.
     rewrite /Mod /ModM. iEval (rewrite eq_lift_forall) in "HH".
     iEval (rewrite eq_lift_forall). iIntros (θ). iSpecialize ("HH" $! θ).
     iModIntro. iApply eq_lift_arr. iIntros (advl advr) "Hadv".
-    rewrite /IProd /ARecv. iEval (rewrite eq_lift_prod) in "Hadv".
-    iDestruct "Hadv" as (chl chr rl rr) "(-> & -> & Hch & #Hrecv)".
+    rewrite /IProd /ARecv /OTAdv. iEval (rewrite eq_lift_prod) in "Hadv".
+    iDestruct "Hadv" as (otl otr rl rr) "(-> & -> & Hot & #Hrecv)".
+    iEval (rewrite eq_lift_prod) in "Hot".
+    iDestruct "Hot" as (chl chr ol or) "(-> & -> & Hch & Hout)".
     rewrite /S_TO_S /bxor. eq_pures'.
     iAssert (⎡(¡ θ)%R ≤ᵣ (¡ θ)%R⎤)%I as "#Hρ"; first by iApply row_le_refl.
     iPoseProof (row_le_nil_flip θ) as "#H0".
     iApply eq_value. iModIntro. rewrite /TOSAdv. iApply eq_lift_arr. iIntros (ul ur) "Hu".
     iEval (rewrite eq_lift_unit) in "Hu". iDestruct "Hu" as %[-> ->].
-    eq_pures'. rewrite /OTAdv.
+    eq_pures'.
     (* Alice's OT choice. *)
     eq_reshape_l (chl _). eq_reshape_r (chr _).
-    iApply (eq_call_frame_aff θ (¡ θ)%R 𝟙%T (𝔹 × (𝔾 -{ ¡ θ }-∘ 𝟙))%T emp%I with "Hρ Hch [] []");
-      try (intros; apply _); [by iEval (rewrite eq_lift_unit)|done|].
-    iIntros "!>" (pl pr) "Hp _". iEval (rewrite eq_lift_prod) in "Hp".
-    iDestruct "Hp" as (sl sr ol or) "(-> & -> & Hs & Hout)".
+    iApply (eq_call_frame_aff θ (¡ θ)%R 𝟙%T 𝔹%T (⟪ 𝔾 -{ ¡ θ }-∘ 𝟙 ⟫ ol or)%I
+              with "Hρ Hch [] Hout");
+      try (intros; apply _); first by iEval (rewrite eq_lift_unit).
+    iIntros "!>" (sl sr) "Hs Hout".
     iEval (rewrite eq_lift_bool) in "Hs". iDestruct "Hs" as %(s & -> & ->).
     eq_pures'.
     (* Bob on the dummy choice, with the choice replayed. *)
@@ -175,10 +170,11 @@ Section ot_rev_typing.
     iApply (eq_call_frame ⟨⟩%R (¡ θ)%R (OTAdv θ × ARecv θ)%T (TPort θ) emp%I
               with "H0 HH [Hout] []"); try (intros; apply _); [|done|].
     { iEval (rewrite eq_lift_prod). iExists _, _, _, _. do 2 (iSplit; first done).
-      iSplitL; last done. rewrite /OTAdv. iApply eq_lift_arr. iIntros (??) "Hw".
+      iSplitL; last done. rewrite /OTAdv. iEval (rewrite eq_lift_prod).
+      iExists _, _, _, _. do 2 (iSplit; first done). iFrame "Hout".
+      iApply eq_lift_arr. iIntros (??) "Hw".
       iEval (rewrite eq_lift_unit) in "Hw". iDestruct "Hw" as %[-> ->]. eq_pures'.
-      iApply eq_value. iModIntro. iEval (rewrite eq_lift_prod).
-      iExists _, _, _, _. do 2 (iSplit; first done). iFrame "Hout". iApply eq_bool. }
+      iApply eq_value. iModIntro. iApply eq_bool. }
     iIntros "!>" (tl tr) "Ht _". rewrite /TPort. eq_pures'.
     eq_reshape_l (tl _). eq_reshape_r (tr _).
     iApply (eq_call_frame_aff θ (¡ θ)%R 𝔹%T 𝔹%T emp%I with "Hρ Ht [] []");
