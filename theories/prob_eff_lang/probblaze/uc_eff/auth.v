@@ -53,6 +53,15 @@ Section auth_types.
   Definition OEpT (τ : sem_ty Σ) (θ : sem_row Σ) : sem_ty Σ :=
     ((τ -{ ¡ θ }-∘ 𝟙) × (𝟙 -{ ¡ θ }-∘ τ))%T.
 
+  (* An honest party's end of a bit channel whose other end is corrupted:
+     the channel is the adversary's, so it is an operation of the
+     adversary.  Sending hands the bit to the adversary; receiving asks the
+     adversary for one, which may be any bit, or never come.  Persistent,
+     unlike the endpoints: the adversary may be called any number of
+     times. *)
+  Definition ASend (θ : sem_row Σ) : sem_ty Σ := (𝔹 -{ θ }-> 𝟙)%T.
+  Definition ARecv (θ : sem_row Σ) : sem_ty Σ := (𝟙 -{ θ }-> 𝔹)%T.
+
   (* The two-way channel: one of each per direction, A to B first. *)
   Definition Net : sem_row Σ → sem_ty Σ := IProd ONet ONet.
   Definition Eps : sem_row Σ → sem_ty Σ := IProd OEp OEp.

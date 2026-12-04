@@ -9,7 +9,7 @@ From clutch.prob_eff_lang.probblaze Require Export notation valgroup.
 From clutch.prob_eff_lang.probblaze Require Import class_instances.
 From clutch.prob_eff_lang.probblaze Require Import logic adequacy sem_def sem_types sem_row sem_judgement.
 From clutch.prob_eff_lang.probblaze.uc Require Import advantage.
-From clutch.prob_eff_lang.probblaze.uc_eff Require Import modules ot ot_corrupted_receiver ot_rev.
+From clutch.prob_eff_lang.probblaze.uc_eff Require Import modules auth ot ot_corrupted_receiver ot_rev.
 From Stdlib Require Import Reals.
 
 Import fingroup.
@@ -61,8 +61,7 @@ Section ot_rev_corrupted_sender_types.
   Context {cg : clutch_group_struct}.
   Context {vgg : @val_group_generator vg}.
 
-  (* Alice's message, from the adversary. *)
-  Definition ARecv (θ : sem_row Σ) : sem_ty Σ := (𝟙 -{ θ }-> 𝔹)%T.
+  (* Alice's message comes from the adversary: [ARecv] (auth.v). *)
   (* The adversarial interface of the ideal transfer with Alice
      corrupted: her bits. *)
   Definition TOSAdv (θ : sem_row Σ) : sem_ty Σ := (𝟙 -{ ¡ θ }-∘ 𝔹 × 𝔹)%T.

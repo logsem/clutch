@@ -19,7 +19,7 @@ From clutch.prob_eff_lang.probblaze Require Import notation metatheory semantics
 From clutch.prob_eff_lang.probblaze Require Import sem_def sem_types sem_row sem_sig sem_env sem_judgement compatibility.
 From clutch.prob_eff_lang.probblaze.eq Require Import eq_logic eq_valgroup eq_compat.
 From clutch.prob_eff_lang.probblaze.uc Require Import advantage uc_advantage.
-From clutch.prob_eff_lang.probblaze.uc_eff Require Import modules eq_modules ot ot_corrupted_sender ot_rev ot_rev_corrupted_receiver.
+From clutch.prob_eff_lang.probblaze.uc_eff Require Import modules eq_modules auth ot ot_corrupted_sender ot_rev ot_rev_corrupted_receiver.
 
 Import fingroup.
 Import fingroup.fingroup.
